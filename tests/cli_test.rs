@@ -373,10 +373,11 @@ fn every_note_of_hash_names_its_archive() {
             let path = note.split(": ").next().unwrap();
             assert!(std::path::Path::new(path).is_file(), "not the path of an archive: {note}");
         }
-        // and nothing else is on standard error but the note on care, the count, the archives that
-        // do not parse with the hint that follows each, and the log
+        // and nothing else is on standard error but the note on care, the note on checks taken to
+        // share a password, the count, the archives that do not parse with the hint that follows
+        // each, and the log
         for line in run.stderr.lines().filter(|line| !notes.contains(line)) {
-            assert!(line.starts_with("Note: hash lines hold") || line.starts_with("archivewolf: ") || line.starts_with("  Hint: ") || line.contains(" WARN "), "{line}");
+            assert!(line.starts_with("Note: hash lines hold") || line.starts_with("Note: a $zip$1$ line carries the checks of other entries") || line.starts_with("archivewolf: ") || line.starts_with("  Hint: ") || line.contains(" WARN "), "{line}");
         }
         // one of each kind: no mode, a split entry, a certificate, a weak line
         for words in ["[no-mode]", "[split]", "[no-password]", "[no-data]", "[not-expressible]", ": weak line: "] {

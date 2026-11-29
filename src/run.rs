@@ -18,7 +18,9 @@ use crate::analysis::Analysed;
 use crate::analysis::Format;
 use crate::cli::ExitStatus;
 use crate::formats::source::Source;
+use crate::formats::zip::lines::zip1_check_count;
 use crate::line::Lines;
+use crate::line::Tag;
 use crate::line::Zip1Checks;
 use crate::output::info_json;
 use crate::output::info_text;
@@ -176,6 +178,7 @@ fn run_hash_to(paths: &[PathBuf], request: HashRequest, to: &mut dyn Write) -> R
     let mut out = Output::new(to);
     let mut written: BTreeMap<u32, usize> = BTreeMap::new();
     let mut care_noted = false;
+    let mut shared_noted = false;
 
     let summary = run(paths, if request.all { Lines::All } else { Lines::Best }, request.checks, &mut out, |analysed, out| {
         let Analysed { analysis, lines } = analysed;
@@ -189,6 +192,12 @@ fn run_hash_to(paths: &[PathBuf], request: HashRequest, to: &mut dyn Write) -> R
                 if !care_noted {
                     eprintln!("Note: hash lines hold encrypted data of their archives. Handle them with the same care as the archives.");
                     care_noted = true;
+                }
+                // the line will not crack when its entries do not share one password, so say once
+                // what it takes them to share and how to write lines that do not
+                if !shared_noted && request.checks == Zip1Checks::Shared && line.tag == Tag::Zip1 && zip1_check_count(&line.text).is_some_and(|count| count > 1) {
+                    eprintln!("Note: a $zip$1$ line carries the checks of other entries of its archive, which are taken to share its password. If they do not, the line cannot be cracked: write the lines with `hash --no-shared-checks`.");
+                    shared_noted = true;
                 }
                 if let Some(note) = line_note(analysis, line) {
                     eprintln!("{}", sanitize(&note));

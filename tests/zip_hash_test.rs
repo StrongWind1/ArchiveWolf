@@ -41,6 +41,31 @@ fn entries_with_different_passwords_each_get_a_line_when_all_are_asked_for() {
 }
 
 #[test]
+fn a_line_with_the_checks_of_other_entries_says_once_that_they_are_taken_to_share_its_password() {
+    const SHARED: &str = "taken to share its password";
+    let rel = "zip-crypto/gen_own_zc_two_passwords.zip";
+    let (lines, stderr) = hashes(rel, false);
+    assert!(lines.first().is_some_and(|l| l.starts_with("$zip$1$*2*")), "{lines:?}");
+    assert!(stderr.contains(SHARED) && stderr.contains("hash --no-shared-checks"), "{stderr}");
+
+    // once a run, however many lines carry other checks
+    let (lines, stderr) = hashes("zip-crypto/gen_own_zc_eight_stored.zip", true);
+    assert_eq!(lines.len(), 10);
+    assert_eq!(stderr.matches(SHARED).count(), 1, "{stderr}");
+
+    // not when the lines carry their own check alone, and not for an archive of one entry
+    let (_, stderr) = hashes_with(rel, &["--no-shared-checks"]);
+    assert!(!stderr.contains(SHARED), "{stderr}");
+    let (lines, stderr) = hashes("zip-crypto/gen_infozip_deflate.zip", false);
+    assert!(lines.first().is_some_and(|l| l.starts_with("$zip$1$*1*")), "{lines:?}");
+    assert!(!stderr.contains(SHARED), "{stderr}");
+
+    // and not with -q, which writes no notes at all
+    let quiet = Command::cargo_bin("archivewolf").unwrap().args(["-q", "hash", &format!("tests/fixtures/{rel}")]).output().unwrap();
+    assert!(!String::from_utf8_lossy(&quiet.stderr).contains(SHARED));
+}
+
+#[test]
 fn a_line_brings_the_headers_of_the_other_entries_unless_it_is_told_not_to() {
     // deflate, which proves the password by itself: the header of the other entry comes along
     // all the same, because the mode tests the headers first

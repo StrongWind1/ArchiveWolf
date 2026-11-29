@@ -264,18 +264,19 @@ The text layout is for people and may change. The JSON object is the interface: 
 
 ### hash
 
-`hash` writes hash lines to standard output, one on a line, and nothing else there. Notes go to standard error: a reminder that the lines hold encrypted data of the archive, a note for every scheme or entry without a line and for every line that proves less than a full check, each with the path of its archive, and at the end a count of the lines by mode. `-q` drops the notes.
+`hash` writes hash lines to standard output, one on a line, and nothing else there. Notes go to standard error: a reminder that the lines hold encrypted data of the archive, once a run a note that a ZIP line takes the entries of its archive to share one password, a note for every scheme or entry without a line and for every line that proves less than a full check, each with the path of its archive, and at the end a count of the lines by mode. `-q` drops the notes.
 
 ```console
 $ archivewolf hash tests/fixtures/zip-crypto/stored.zip tests/fixtures/rar-50/v500_hp_m3.rar tests/fixtures/7z-aes/7z_stored.7z
 Note: hash lines hold encrypted data of their archives. Handle them with the same care as the archives.
 $7z$*19**cefd04dc*1c**1*08fc89645bd2a05ed8088f2ca4395060*20*1c**e7e23b23a8cce6a5aaa56347c8871ccd247cde2bf4a84b878e720cbd776e61a4$/7z$
 $rar$50$*0*7c6bbfc80aa28e577ce615613f5360fa*15*00000000000000000000000000000000*9cf287fee23b67c9*0*****$/rar$
+Note: a $zip$1$ line carries the checks of other entries of its archive, which are taken to share its password. If they do not, the line cannot be cracked: write the lines with `hash --no-shared-checks`.
 $zip$1$*3*d6097b62a749aa05ccd7c7af/75/7c*75e9e068ea3ff4486eab4af6/75/57*e22ee8df46b98060a520619c/75/4e*0*7c59371b*6*6*9956fd970181$/zip$
 archivewolf: 3 hash lines: 1 of mode 46100, 1 of mode 46800, 1 of mode 46900
 ```
 
-The first and the last line of that output are on standard error. The three hash lines are short because the entries are small: a line carries the encrypted data a password is tested against, and can be more than a megabyte long.
+The two notes and the last line of that output are on standard error. The three hash lines are short because the entries are small: a line carries the encrypted data a password is tested against, and can be more than a megabyte long.
 
 | Option | Effect |
 | --- | --- |
@@ -289,7 +290,7 @@ The first and the last line of that output are on standard error. The three hash
 
 A `$zip$1$` line carries the encryption header of its entry with the byte the end of it decrypts to, the check, and the data of the entry behind that. hashcat tests the check first, which costs next to nothing, and the data only for the candidates that pass it. One check lets one wrong password in 256 through to the data, and that is what makes a line slow.
 
-So `hash` takes the entries of an archive to share one password, as the entries of nearly every archive do, and gives a line the checks of up to seven other entries behind its own. That holds for the one line of an archive and for every line of `--all`. For an archive whose entries have passwords of their own, such a line finds none of them: `--no-shared-checks` writes every line with the check of its own entry alone, to be cracked one by one.
+So `hash` takes the entries of an archive to share one password, as the entries of nearly every archive do, and gives a line the checks of up to seven other entries behind its own. That holds for the one line of an archive and for every line of `--all`. For an archive whose entries have passwords of their own, such a line finds none of them: `--no-shared-checks` writes every line with the check of its own entry alone, to be cracked one by one. `hash` says so on standard error, once a run, when it writes a line with the checks of other entries.
 
 Two rules decide what a line tests:
 

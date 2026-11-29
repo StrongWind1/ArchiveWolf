@@ -121,6 +121,14 @@ pub(crate) fn emit_zip1(input: &Zip1Input) -> String {
     out
 }
 
+/// How many checks a `$zip$1$` line carries, read from its text. `None` for any other text.
+#[must_use]
+pub(crate) fn zip1_check_count(text: &str) -> Option<usize> {
+    let rest = text.strip_prefix("$zip$1$*")?;
+    let (count, _) = rest.split_once('*')?;
+    count.parse().ok()
+}
+
 /// Emit a `$zip$2$` line.
 ///
 /// `$zip$2$*strength*salt*verifier*auth*method*packed*data$/zip$`
@@ -171,6 +179,16 @@ mod tests {
         let line = emit_zip1(&input);
         assert!(line.starts_with("$zip$1$*8*"));
         assert_eq!(line.matches('/').count(), 8 + 1);
+    }
+
+    #[test]
+    fn zip1_check_count_reads_the_count_of_a_line_and_of_nothing_else() {
+        let input = Zip1Input { checks: vec![check(false, 0, None); 3], method: 0, crc32: 0, unpacked: 0, packed: 0, data: Vec::new() };
+        assert_eq!(zip1_check_count(&emit_zip1(&input)), Some(3));
+        assert_eq!(zip1_check_count("$zip$1$*1*111111111111111111111111/ab*0*00000001*0*0*$/zip$"), Some(1));
+        assert_eq!(zip1_check_count("$zip$2$*3*0102*aabb*01*8*1*ff$/zip$"), None);
+        assert_eq!(zip1_check_count("$zip$1$*x*"), None);
+        assert_eq!(zip1_check_count("$zip$1$*2"), None);
     }
 
     #[test]
