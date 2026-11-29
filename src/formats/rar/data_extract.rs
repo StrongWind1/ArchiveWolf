@@ -24,9 +24,12 @@ use crate::formats::source::Source;
 /// `$rar$30$` line of type 0 carries in the place of a CRC-32.
 const RAR_30_END_BLOCK: u32 = 0xc43d_7b00;
 
-/// How many bytes of the first encrypted header a `$rar$50$` line carries when the archive has
-/// no check value: enough for the main header, which is that header.
-const RAR_50_HEADER_DATA: u64 = 256;
+/// How many bytes of the encrypted headers a `$rar$50$` line carries when the archive has no
+/// check value. hashcat needs the whole main header, the first of them, in these bytes. Its
+/// largest part is the archive name that `rar -am` stores, a file name of up to 255 UTF-16 units
+/// on Windows or 765 bytes of UTF-8. With the locator, a volume number and the time the header
+/// stays under 832 bytes. The same limit as `RAR5_HEADER_DATA` in `tools/rar2hashcat.py`.
+const RAR_50_HEADER_DATA: u64 = 1024;
 
 /// The `$rar$50$` line of type 0: the check value of an encryption record, and what the key
 /// it is derived from takes.
@@ -154,10 +157,10 @@ mod tests {
         let line = rar_50_header_line(&Source::from_bytes(bytes.clone()), &crypt(None, false), 30).unwrap();
         assert_eq!(line, format!("$rar$50$*1*{}*15*{}**4**20*20*0*{}$/rar$", "11".repeat(16), "77".repeat(16), &DATA[..64]));
 
-        // no more than 256 bytes of a long archive
+        // no more than 1024 bytes of a long archive
         bytes.extend_from_slice(&[0x55; 1000]);
         let line = rar_50_header_line(&Source::from_bytes(bytes.clone()), &crypt(None, false), 30).unwrap();
-        assert!(line.contains("**4**100*100*0*"), "{line}");
+        assert!(line.contains("**4**400*400*0*"), "{line}");
 
         // less than a block behind the vector, or no vector
         assert_eq!(rar_50_header_line(&Source::from_bytes(bytes[..61].to_vec()), &crypt(None, false), 30), None);

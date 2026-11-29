@@ -281,7 +281,7 @@
       "fixture": "rar-50/nocheck_hp_m0.rar",
       "mode": 46800,
       "tag": "$rar$50$",
-      "why": "RAR 5 encrypted headers without a check value: type 1, check type 4, with 256 bytes of encrypted header blocks, tested by what they decrypt to.",
+      "why": "RAR 5 encrypted headers without a check value: type 1, check type 4, with the 464 bytes of encrypted header blocks the archive holds (a line carries up to 1024), tested by what they decrypt to.",
       "crack_record": "None names this fixture.",
       "crack": "yes"
     },

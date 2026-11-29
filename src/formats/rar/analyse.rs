@@ -399,7 +399,7 @@ mod tests {
         let Analysed { analysis, lines } = fixture("rar-50/nocheck_hp_m0.rar", Lines::Best);
         assert_eq!(analysis.schemes[0].parameters.check, [Check::structure()]);
         assert_eq!((lines.len(), lines[0].entry, lines[0].proves), (1, None, Proves::Structural));
-        assert!(lines[0].text.starts_with("$rar$50$*1*") && lines[0].text.contains("**4**100*100*0*"), "{}", lines[0].text);
+        assert!(lines[0].text.starts_with("$rar$50$*1*") && lines[0].text.contains("**4**1d0*1d0*0*"), "{}", lines[0].text);
 
         // an archive that ends behind its encryption header has nothing to test
         let cut = analysed(rar5::archive(&[rar5::crypt_header(0, 0, 15), vec![0x77; 20]]), Lines::Best);
