@@ -1,9 +1,9 @@
 {
-  "about": "Expected hash lines, byte for byte, for one fixture of every tag and every shape of line the fixtures give. A case is named after its scheme. The line of a case is in the file CASE.line beside this one and is what `archivewolf hash --mode MODE tests/fixtures/FIXTURE` writes. tests/golden_lines_test.rs compares them in the default test run. A line changes only with its format (section 7.6): record it again, compare it with the extractor again, crack it again, and say so under evidence.",
+  "about": "Expected hash lines, byte for byte, for one fixture of every tag and every shape of line the fixtures give. A case is named after its scheme. The line of a case is in the file CASE.line beside this one and is what `archivewolf hash --mode MODE tests/fixtures/FIXTURE` writes. tests/golden_lines_test.rs compares them in the default test run. A line changes only with its format or with the rule that says what goes into it (section 7.6): record it again, compare it with the extractor again, crack it again, and say so under evidence.",
   "evidence": {
-    "recorded": "2026-11-18, from archivewolf at commit 22314e7.",
-    "extractors": "Each line is the line the extractor of the hashcat fork writes for the same fixture: tools/zip2hashcat.py at feat/zip-modes 82a6718, tools/rar2hashcat.py at feat/rar-modes 0c9e37c, tools/7z2hashcat.py at feat/7z-modes 75a527f. Compared on 2026-11-18 by `make test-extractors` (tests/extractor_identity_test.rs), which compares them again on every run.",
-    "cracks": "`make test-hashcat` (tests/hashcat_crack_test.rs) cracks every line whose case says crack: yes. Run on 2026-11-19 against a hashcat built from the three branches of the fork merged: 39 lines cracked and none failed. The crack_record of a case quotes an earlier record that names its fixture."
+    "recorded": "2026-11-18, from archivewolf at commit 22314e7. On 2026-11-28 a `$zip$1$` line began to carry the checks of the other entries whatever its data proves, and to test one check byte whatever an archive names as its writer: zip-crypto-deflate was recorded again, and zip-crypto-check16 was taken out, as no fixture gives a line with checks of two bytes any more.",
+    "extractors": "Each line is the line the extractor of the hashcat fork writes for the same fixture: tools/zip2hashcat.py at feat/zip-modes 82a6718, tools/rar2hashcat.py at feat/rar-modes 0c9e37c, tools/7z2hashcat.py at feat/7z-modes 75a527f. Compared on 2026-11-18 by `make test-extractors` (tests/extractor_identity_test.rs), which compares them again on every run. The line recorded on 2026-11-28 is the line tools/zip2hashcat.py writes once it has the same two rules: the two tools were compared on that day over every ZIP fixture, with and without `--all` and with and without `--no-shared-checks`.",
+    "cracks": "`make test-hashcat` (tests/hashcat_crack_test.rs) cracks every line whose case says crack: yes. Run on 2026-11-19 against a hashcat built from the three branches of the fork merged: 39 lines cracked and none failed. The crack_record of a case quotes an earlier record that names its fixture. The line recorded on 2026-11-28 was cracked on that day with the password of its fixture by mode 46100 of a hashcat built from feat/zip-modes a3d9dde, on a CPU device."
   },
   "lines": [
     {
@@ -11,7 +11,7 @@
       "fixture": "zip-crypto/noradi.zip",
       "mode": 46100,
       "tag": "$zip$1$",
-      "why": "A deflate stream that is in the line whole, 86 bytes, behind one header whose check byte is the top byte of the CRC-32: the line a cracker settles by inflating. Picked from the small deflate fixtures because the password of this one is recorded as found with mode 46100.",
+      "why": "A deflate stream that is in the line whole, 86 bytes, behind the header of its entry and the headers of the two other entries of the archive, each with one check byte, the top byte of the CRC-32: the line a cracker settles by inflating, for the candidates the three headers let through. Picked from the small deflate fixtures because the password of this one is recorded as found with mode 46100.",
       "crack_record": "tests/fixtures/FIXTURES.md (ZIP passwords corrected on 2026-11-14): the password of this archive was found with hashcat mode 46100 and confirmed by unpacking. The line of that run was not kept, so it is not a crack of these bytes.",
       "crack": "yes"
     },
@@ -22,15 +22,6 @@
       "tag": "$zip$1$",
       "why": "A stored entry of 6 bytes, tested by its CRC-32, with the headers of the two other entries of the archive beside it: three checks, each with the file-time byte and the CRC byte as its alternative, as an archive with data descriptors needs. 136 characters.",
       "crack_record": "tests/fixtures/FIXTURES.md (ZIP passwords corrected on 2026-11-14): the password of this archive was found with hashcat mode 46100 and confirmed by unpacking. The line of that run was not kept, so it is not a crack of these bytes.",
-      "crack": "yes"
-    },
-    {
-      "case": "zip-crypto-check16",
-      "fixture": "zip-crypto/gen_own_zc_pkzip1_twobyte.zip",
-      "mode": 46100,
-      "tag": "$zip$1$",
-      "why": "The only fixture marked as made by version 1.x, so the only one whose checks are two bytes wide: four hex digits behind each header. Two stored entries, of 300 and of 2 bytes.",
-      "crack_record": "None names this fixture.",
       "crack": "yes"
     },
     {

@@ -21,6 +21,18 @@ pub enum Lines {
     All,
 }
 
+/// Whose checks a `$zip$1$` line carries.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Zip1Checks {
+    /// The check of its own entry and those of other entries of the archive, which are taken to
+    /// share its password. What `hash` writes by default and what `info` names.
+    #[default]
+    Shared,
+    /// The check of its own entry and of no other: `hash --no-shared-checks`, for archives
+    /// whose entries may not share one password.
+    Own,
+}
+
 /// The tag of a hash line: what it starts with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Tag {
@@ -244,6 +256,14 @@ pub enum Note {
     /// `$zip$1$`: the entry is stored and the line carries no other header, so a password is
     /// confirmed by the CRC-32 and one check byte: 40 bits.
     StoredAlone,
+    /// `$zip$1$`: the headers of the line test enough bits that hashcat tests them alone and
+    /// gives up the test of the data, a deflate stream or the signature of bzip2 or xz.
+    HeadersAlone {
+        /// How many bits the headers test.
+        bits: u32,
+        /// How many headers the line carries.
+        checks: usize,
+    },
     /// `$zip$2$`: the data is longer than a line carries and its method cannot be tested from
     /// its start, so the line tests the 16-bit verifier alone.
     VerifierOnly {
@@ -297,6 +317,7 @@ impl fmt::Display for Note {
                 write!(f, "it holds {stored} stored byte{}, and a CRC-32 over fewer than 4 bytes proves no more than the bytes themselves, so the line tests them and the check bytes of {}", if *stored == 1 { "" } else { "s" }, headers(*checks))
             },
             Self::StoredAlone => write!(f, "it is stored and the line carries no other header to test against, so a password is confirmed by 40 bits: very long runs can hit a false match"),
+            Self::HeadersAlone { bits, checks } => write!(f, "the check bytes of {} test {bits} bits, so hashcat tests them alone and not the data: a password found has to be confirmed by opening the archive", headers(*checks)),
             Self::VerifierOnly { packed, limit, method } => write!(f, "its {packed} bytes exceed the {limit} a line carries and compression method {method} cannot be tested from its start, so the line tests only the 16-bit verifier"),
             Self::ShortEntry { size } => write!(f, "it unpacks to {size} byte{}, and a checksum over fewer than 4 bytes proves no more than the bytes themselves", if *size == 1 { "" } else { "s" }),
             Self::VolumeEndBlock => write!(f, "the archive is a volume with the short end block of RAR 3.00, so the line confirms a password only when this is the last volume of its set"),

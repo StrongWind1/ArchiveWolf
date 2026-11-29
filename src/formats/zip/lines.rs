@@ -12,6 +12,27 @@ use std::fmt::Write as _;
 /// The most members a `$zip$1$` line tests.
 pub(crate) const ZIP1_MAX_CHECKS: usize = 8;
 
+/// From this many bits of checks on, mode 46100 tests a line on its headers alone and gives up
+/// the test of its data when that is a deflate stream, whole or cut, or the signature of bzip2
+/// or xz. A stored entry keeps its CRC-32 (`ZIP1_DROP_BITS` and `zip1_drop_data` in
+/// `zip_traditional.c`). 56 bits are eight checks of one byte that may come to two values, the
+/// most an archive of Info-ZIP `zip` reaches in one line.
+pub(crate) const ZIP1_DROP_BITS: u32 = 56;
+
+/// The bits the checks of a line test, counted as mode 46100 counts them (`zip1_header_bits` in
+/// `zip_traditional.c`): 8 for a check of one byte and 16 for one of two, one less where the
+/// check names a second value that differs from the first in the bytes that are compared.
+pub(crate) fn zip1_header_bits(checks: &[Zip1Check]) -> u32 {
+    checks
+        .iter()
+        .map(|check| {
+            let (bits, mask) = if check.two_bytes { (16, 0xffff) } else { (8, 0xff00) };
+            let differs = check.alternative.is_some_and(|other| (other ^ check.value) & mask != 0);
+            bits - u32::from(differs)
+        })
+        .sum()
+}
+
 /// The 12-byte encryption header of a ZipCrypto entry and what its end decrypts to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Zip1Check {

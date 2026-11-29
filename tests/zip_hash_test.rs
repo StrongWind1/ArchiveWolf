@@ -9,16 +9,23 @@
 
 use assert_cmd::Command;
 
-/// Hash lines and stderr of `hash`, or of `hash --all`.
-fn hashes(fixture: &str, all: bool) -> (Vec<String>, String) {
-    let mut cmd = Command::cargo_bin("archivewolf").unwrap();
-    let _ = cmd.arg("hash");
-    if all {
-        let _ = cmd.arg("--all");
-    }
-    let out = cmd.arg(format!("tests/fixtures/{fixture}")).output().unwrap();
+/// Hash lines and stderr of `hash` with these switches.
+fn hashes_with(fixture: &str, switches: &[&str]) -> (Vec<String>, String) {
+    let out = Command::cargo_bin("archivewolf").unwrap().arg("hash").args(switches).arg(format!("tests/fixtures/{fixture}")).output().unwrap();
     let lines = String::from_utf8_lossy(&out.stdout).lines().filter(|l| l.starts_with("$zip$")).map(str::to_owned).collect();
     (lines, String::from_utf8_lossy(&out.stderr).into_owned())
+}
+
+/// Hash lines and stderr of `hash`, or of `hash --all`.
+fn hashes(fixture: &str, all: bool) -> (Vec<String>, String) {
+    hashes_with(fixture, if all { &["--all"] } else { &[] })
+}
+
+/// The checks of a `$zip$1$` line: what stands behind the header of each, with its slashes.
+fn checks_of(line: &str) -> Vec<String> {
+    let mut fields = line.split('*').skip(1);
+    let count: usize = fields.next().and_then(|count| count.parse().ok()).unwrap();
+    fields.take(count).map(|check| check.split_once('/').unwrap().1.to_owned()).collect()
 }
 
 #[test]
@@ -34,33 +41,62 @@ fn entries_with_different_passwords_each_get_a_line_when_all_are_asked_for() {
 }
 
 #[test]
-fn a_stream_that_decodes_stands_alone_and_a_checksum_brings_the_other_headers() {
-    // deflate: the line tests one entry
-    let (lines, _) = hashes("zip-crypto/gen_own_zc_two_passwords_deflate.zip", false);
-    assert!(lines.first().is_some_and(|l| l.starts_with("$zip$1$*1*")), "{lines:?}");
+fn a_line_brings_the_headers_of_the_other_entries_unless_it_is_told_not_to() {
+    // deflate, which proves the password by itself: the header of the other entry comes along
+    // all the same, because the mode tests the headers first
+    let deflate = "zip-crypto/gen_own_zc_two_passwords_deflate.zip";
+    let (lines, _) = hashes(deflate, false);
+    let shared = lines.first().expect("line");
+    assert!(shared.starts_with("$zip$1$*2*"), "{lines:?}");
+    // the entries of that archive do not share a password, which is what the switch is for:
+    // the same entry, the same data, and its own check alone
+    let (lines, _) = hashes_with(deflate, &["--no-shared-checks"]);
+    let alone = lines.first().expect("line");
+    assert!(alone.starts_with("$zip$1$*1*"), "{lines:?}");
+    assert_eq!(alone.rsplit('*').next(), shared.rsplit('*').next(), "the data of the line is the same");
+    assert_eq!(checks_of(alone).first(), checks_of(shared).first(), "and so is its own check");
 
     // stored: the headers of the other entries come along, at most eight in all
-    let (lines, _) = hashes("zip-crypto/gen_own_zc_eight_stored.zip", false);
+    let stored = "zip-crypto/gen_own_zc_eight_stored.zip";
+    let (lines, _) = hashes(stored, false);
     assert!(lines.first().is_some_and(|l| l.starts_with("$zip$1$*8*")), "{lines:?}");
+    let (lines, notes) = hashes_with(stored, &["--no-shared-checks"]);
+    assert!(lines.first().is_some_and(|l| l.starts_with("$zip$1$*1*")), "{lines:?}");
+    assert!(notes.contains("confirmed by 40 bits"), "a stored entry with its own check alone: {notes}");
 
-    // and --all never mixes entries
-    let (lines, _) = hashes("zip-crypto/gen_own_zc_eight_stored.zip", true);
+    // the same with --all: a line for each of the ten entries, with the headers of other
+    // entries by default and with its own alone under the switch
+    let (lines, _) = hashes(stored, true);
     assert_eq!(lines.len(), 10);
-    assert!(lines.iter().all(|l| l.starts_with("$zip$1$*1*")));
+    assert!(lines.iter().all(|l| l.starts_with("$zip$1$*8*")), "{lines:?}");
+    let (alone, _) = hashes_with(stored, &["--all", "--no-shared-checks"]);
+    assert_eq!(alone.len(), 10);
+    assert!(alone.iter().all(|l| l.starts_with("$zip$1$*1*")), "{alone:?}");
+    assert!(alone.iter().zip(&lines).all(|(alone, shared)| checks_of(alone).first() == checks_of(shared).first() && alone.rsplit('*').next() == shared.rsplit('*').next()), "each line is the line of the same entry");
 }
 
+/// A check is the last byte of the encryption header, for every archive. Some of these writers
+/// fill the byte in front of it as well, and their marks do not prove it: other programs name
+/// the same versions and fill one byte.
 #[test]
-fn only_pkzip_before_2_0_gets_a_two_byte_check() {
-    let (lines, _) = hashes("zip-crypto/gen_own_zc_pkzip1_twobyte.zip", false);
-    let line = lines.first().expect("line");
-    let token = line.split('*').nth(2).expect("first check");
-    assert_eq!(token.split('/').nth(1).map(str::len), Some(4), "made by PKZIP 1.0: two check bytes: {line}");
-
-    // Info-ZIP and 7-Zip fill the second-last byte with anything
-    for rel in ["zip-crypto/gen_infozip_deflate.zip", "zip-crypto/gen_7z_zipcrypto_deflate.zip"] {
-        let (lines, _) = hashes(rel, false);
-        let token = lines.first().and_then(|l| l.split('*').nth(2).map(str::to_owned)).expect("first check");
-        assert_eq!(token.split('/').nth(1).map(str::len), Some(2), "{rel}: one check byte: {token}");
+fn every_check_is_one_byte_wide_whatever_the_archive_names_as_its_writer() {
+    for (rel, why) in [
+        ("zip-crypto/gen_own_zc_pkzip1_twobyte.zip", "made by version 1.0 and 1.1, two check bytes"),
+        ("zip-crypto/gen_minizip_glibc.zip", "classic minizip, made by version 0, two check bytes"),
+        ("zip-crypto/gen_infozip_deflate.zip", "Info-ZIP zip 3.0, two check bytes"),
+        ("zip-crypto/gen_infozip_official.zip", "zip.exe of Info-ZIP, two check bytes"),
+        ("zip-crypto/gen_winrar_723.zip", "WinRAR 7.23, two check bytes"),
+        ("zip-crypto/gen_own_zc_datadesc.zip", "names zip 3.0 on Unix, one check byte"),
+        ("zip-crypto/gen_7z_zipcrypto_deflate.zip", "7-Zip, one check byte"),
+        ("zip-crypto/gen_aspose_net5.zip", "Aspose.ZIP, one check byte"),
+    ] {
+        for switches in [&[][..], &["--all"], &["--no-shared-checks"]] {
+            let (lines, _) = hashes_with(rel, switches);
+            assert!(!lines.is_empty(), "{rel}");
+            for line in &lines {
+                assert!(checks_of(line).iter().all(|check| check.split('/').all(|value| value.len() == 2)), "{rel} ({why}): {line}");
+            }
+        }
     }
 }
 
@@ -143,9 +179,15 @@ fn an_empty_encrypted_entry_has_a_line_that_tests_its_header() {
     // the flag is set and a 12-byte header is there, but no data follows it: the entry is
     // encrypted, and the check byte of its header is all a password can be tested against
     for (rel, entries) in [("pseudo/gen_infozip_empty.zip", 1), ("pseudo/gen_own_zc_empty_only.zip", 2)] {
-        let (lines, stderr) = hashes(rel, true);
+        let (lines, stderr) = hashes_with(rel, &["--all", "--no-shared-checks"]);
         assert_eq!(lines.len(), entries, "{rel}: {lines:?}");
         assert!(lines.iter().all(|line| line.starts_with("$zip$1$*1*") && line.ends_with("*0*00000000*0*0*$/zip$")), "{rel}: {lines:?}");
         assert!(stderr.contains("weak line: ") && stderr.contains("it is empty, so the line tests only the check bytes of 1 header"), "{rel}: {stderr}");
+
+        // and with the headers of the other empty entries, when the archive has any
+        let (lines, stderr) = hashes(rel, true);
+        assert_eq!(lines.len(), entries, "{rel}: {lines:?}");
+        assert!(lines.iter().all(|line| line.starts_with(&format!("$zip$1$*{entries}*")) && line.ends_with("*0*00000000*0*0*$/zip$")), "{rel}: {lines:?}");
+        assert!(stderr.contains(&format!("it is empty, so the line tests only the check bytes of {entries} header")), "{rel}: {stderr}");
     }
 }

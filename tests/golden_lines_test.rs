@@ -5,9 +5,9 @@
 //! its line. These tests hold `archivewolf hash` to the lines, and the manifest to the list of
 //! cases below.
 //!
-//! A line here changes only when its format does (section 8.7). It is then recorded again,
-//! compared with the extractors again (`make test-extractors`) and cracked again
-//! (`make test-hashcat`).
+//! A line here changes only when its format does, or the rule that says what goes into it
+//! (section 8.7). It is then recorded again, compared with the extractors again
+//! (`make test-extractors`) and cracked again (`make test-hashcat`).
 
 mod support;
 
@@ -59,13 +59,13 @@ fn zip1<'line, 'field>(fields: &'line [&'field str]) -> Option<(&'line [&'field 
 /// Every line type and case the fixtures give. Each has a line under `tests/golden/`.
 ///
 /// Not here, because no fixture gives it: `$zip$4$`; a `$zip$1$` or `$zip$2$` line with the start
-/// of a deflate stream over a megabyte; a `$rar$30$` line with the 32 bytes of a volume end; a
+/// of a deflate stream over a megabyte; a `$zip$1$` line with a check of two bytes, which the
+/// format has and the tool does not write; a `$rar$30$` line with the 32 bytes of a volume end; a
 /// `$7z$` line without a CRC-32. A stored `$rar$30$` entry is left out for its size: 868,794
 /// characters in each of the three fixtures that give one.
 const CASES: &[Case] = &[
-    Case { id: "zip-crypto-deflate", mode: 46100, tag: "$zip$1$", shape: |f| zip1(f).is_some_and(|(checks, rest)| checks.len() == 1 && is(rest, 0, "8") && long(rest, 4) > 0) },
+    Case { id: "zip-crypto-deflate", mode: 46100, tag: "$zip$1$", shape: |f| zip1(f).is_some_and(|(checks, rest)| !checks.is_empty() && checks.iter().all(|check| check.split('/').count() == 2) && is(rest, 0, "8") && long(rest, 4) > 0) },
     Case { id: "zip-crypto-stored-shared-checks", mode: 46100, tag: "$zip$1$", shape: |f| zip1(f).is_some_and(|(checks, rest)| (2..8).contains(&checks.len()) && checks.iter().all(|check| check.split('/').count() == 3) && is(rest, 0, "0") && long(rest, 4) > 0) },
-    Case { id: "zip-crypto-check16", mode: 46100, tag: "$zip$1$", shape: |f| zip1(f).is_some_and(|(checks, _)| !checks.is_empty() && checks.iter().all(|check| check.split('/').nth(1).is_some_and(|value| value.len() == 4))) },
     Case { id: "zip-crypto-eight-checks", mode: 46100, tag: "$zip$1$", shape: |f| zip1(f).is_some_and(|(checks, _)| checks.len() == 8) },
     Case { id: "zip-crypto-signature", mode: 46100, tag: "$zip$1$", shape: |f| zip1(f).is_some_and(|(_, rest)| is(rest, 0, "12") && long(rest, 4) == 64) },
     Case { id: "zip-crypto-header-only", mode: 46100, tag: "$zip$1$", shape: |f| zip1(f).is_some_and(|(_, rest)| is(rest, 4, "")) },

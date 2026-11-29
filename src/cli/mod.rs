@@ -70,6 +70,11 @@ pub enum Command {
         #[arg(long)]
         all: bool,
 
+        /// Do not take the entries of a ZIP archive to share one password: a `$zip$1$` line then
+        /// carries the check of its own entry and not those of other entries as well.
+        #[arg(long)]
+        no_shared_checks: bool,
+
         /// Only the lines of this hashcat mode. A mode `hash` writes no line for is refused.
         #[arg(long, value_name = "MODE", value_parser = mode_of_a_line)]
         mode: Option<u32>,
@@ -355,8 +360,16 @@ mod tests {
 
         let hash = Cli::try_parse_from(["archivewolf", "-q", "hash", "--all", "--mode", "46100", "--json", "a.zip"]).unwrap();
         assert!(hash.quiet);
-        let Command::Hash { paths, all, mode, json } = hash.command else { panic!("not a hash command") };
+        let Command::Hash { paths, all, no_shared_checks, mode, json } = hash.command else { panic!("not a hash command") };
         assert_eq!((paths, all, mode, json), (vec![PathBuf::from("a.zip")], true, Some(46100), true));
+        assert!(!no_shared_checks, "the entries of an archive are taken to share one password unless that is said");
+
+        // the one switch goes with and without --all
+        for arguments in [&["hash", "--no-shared-checks", "a.zip"][..], &["hash", "--all", "--no-shared-checks", "a.zip"]] {
+            let own = Cli::try_parse_from([&["archivewolf"], arguments].concat()).unwrap();
+            let Command::Hash { all, no_shared_checks, .. } = own.command else { panic!("not a hash command") };
+            assert_eq!((all, no_shared_checks), (arguments.contains(&"--all"), true));
+        }
 
         let plain = Cli::try_parse_from(["archivewolf", "hash", "a.zip", "-vv"]).unwrap();
         assert_eq!(plain.verbose, 2);
@@ -487,6 +500,7 @@ mod tests {
 
         assert_eq!(kind(&["info", "--all", "a.zip"]), Err(ErrorKind::UnknownArgument));
         assert_eq!(kind(&["info", "--mode", "46100", "a.zip"]), Err(ErrorKind::UnknownArgument));
+        assert_eq!(kind(&["info", "--no-shared-checks", "a.zip"]), Err(ErrorKind::UnknownArgument));
         assert_eq!(kind(&["hash", "--entries", "a.zip"]), Err(ErrorKind::UnknownArgument));
         assert_eq!(kind(&["--json", "info", "a.zip"]), Err(ErrorKind::UnknownArgument));
         assert_eq!(kind(&["--all", "hash", "a.zip"]), Err(ErrorKind::UnknownArgument));

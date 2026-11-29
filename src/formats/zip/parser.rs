@@ -109,8 +109,9 @@ pub(crate) struct ZipEntry {
     pub encryption: ZipEncryption,
     /// Whether the entry is a directory.
     pub directory: bool,
-    /// Whether the entry was written by PKZIP before 2.0, whose encryption header ends in two
-    /// check bytes: "version made by" below 2.0.
+    /// Whether the entry names PKZIP before 2.0 as its writer, whose encryption header ends in
+    /// two check bytes: "version made by" below 2.0. A search may start from it and fall back;
+    /// a hash line does not rest on it, because other writers name such a version too.
     pub two_byte_check: bool,
     /// "Version made by" of the central directory: the system in the high byte, the version of
     /// the writer in the low one. 0 for an entry that is read from its local header.

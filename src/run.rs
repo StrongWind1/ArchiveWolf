@@ -19,6 +19,7 @@ use crate::analysis::Format;
 use crate::cli::ExitStatus;
 use crate::formats::source::Source;
 use crate::line::Lines;
+use crate::line::Zip1Checks;
 use crate::output::info_json;
 use crate::output::info_text;
 use crate::output::line_json;
@@ -73,6 +74,8 @@ pub struct HashRequest {
     pub all: bool,
     /// Only the lines of this hashcat mode.
     pub mode: Option<u32>,
+    /// Whose checks a `$zip$1$` line carries.
+    pub checks: Zip1Checks,
     /// One JSON object for each line in the place of the line.
     pub json: bool,
     /// No notes on standard error: neither the count of lines nor what a line cannot prove.
@@ -145,7 +148,7 @@ pub fn run_info(paths: &[PathBuf], request: InfoRequest) -> RunSummary {
 fn run_info_to(paths: &[PathBuf], request: InfoRequest, to: &mut dyn Write) -> RunSummary {
     let mut out = Output::new(to);
     let mut first = true;
-    run(paths, Lines::Best, &mut out, |analysed, out| {
+    run(paths, Lines::Best, Zip1Checks::default(), &mut out, |analysed, out| {
         if request.json {
             let _ = out.line(&info_json(&analysed.analysis));
         } else {
@@ -174,7 +177,7 @@ fn run_hash_to(paths: &[PathBuf], request: HashRequest, to: &mut dyn Write) -> R
     let mut written: BTreeMap<u32, usize> = BTreeMap::new();
     let mut care_noted = false;
 
-    let summary = run(paths, if request.all { Lines::All } else { Lines::Best }, &mut out, |analysed, out| {
+    let summary = run(paths, if request.all { Lines::All } else { Lines::Best }, request.checks, &mut out, |analysed, out| {
         let Analysed { analysis, lines } = analysed;
         if !request.quiet {
             for note in no_line_notes(analysis, request.all) {
@@ -314,8 +317,8 @@ fn report_failure(path: &std::path::Path, what: &str) {
 /// The archive is opened here and closed when its analysis is built, so a run holds one archive
 /// at a time. A ZIP archive is found from its end, and its parser takes the offsets of the
 /// whole file. RAR and 7z start at their signature, with the program of a self-extracting
-/// archive left off.
-fn analyse(found: &ScanResult, wanted: Lines) -> anyhow::Result<Analysed> {
+/// archive left off. `checks` is for the one line that has checks to share, `$zip$1$`.
+fn analyse(found: &ScanResult, wanted: Lines, checks: Zip1Checks) -> anyhow::Result<Analysed> {
     let start = match found.kind {
         Format::Zip => 0,
         Format::Rar | Format::SevenZ => u64::try_from(found.sfx_offset)?,
@@ -323,7 +326,7 @@ fn analyse(found: &ScanResult, wanted: Lines) -> anyhow::Result<Analysed> {
     let source = Source::open(&found.path, start).map_err(|error| anyhow::anyhow!("cannot read the file: {error}"))?;
 
     match found.kind {
-        Format::Zip => crate::formats::zip::analyse::analyse(&source, wanted),
+        Format::Zip => crate::formats::zip::analyse::analyse(&source, wanted, checks),
         Format::Rar => crate::formats::rar::analyse::analyse(&source, wanted),
         Format::SevenZ => crate::formats::sevenz::analyse::analyse(&source, wanted),
     }
@@ -333,7 +336,7 @@ fn analyse(found: &ScanResult, wanted: Lines) -> anyhow::Result<Analysed> {
 /// archive that cannot be read, parsed or processed is reported on one line and the run
 /// goes on with the next. `print` gets every archive that was analysed, with its lines, and
 /// the place to write to. The run ends when that place takes no more.
-fn run(paths: &[PathBuf], wanted: Lines, out: &mut Output<'_>, mut print: impl FnMut(&Analysed, &mut Output<'_>)) -> RunSummary {
+fn run(paths: &[PathBuf], wanted: Lines, checks: Zip1Checks, out: &mut Output<'_>, mut print: impl FnMut(&Analysed, &mut Output<'_>)) -> RunSummary {
     let scan = scan_paths(paths);
     let mut summary = RunSummary::default();
 
@@ -354,7 +357,7 @@ fn run(paths: &[PathBuf], wanted: Lines, out: &mut Output<'_>, mut print: impl F
 
     for found in &scan.archives {
         summary.archives += 1;
-        match isolate::run(|| analyse(found, wanted)) {
+        match isolate::run(|| analyse(found, wanted, checks)) {
             Ok(Ok(analysed)) => print(&analysed, out),
             Ok(Err(error)) => {
                 report_failure(&found.path, &error.to_string());
@@ -448,20 +451,20 @@ mod tests {
         data.extend_from_slice(&std::fs::read("tests/fixtures/rar-50/v730_p_m3.rar").unwrap());
         std::fs::write(&path, &data).unwrap();
 
-        let Analysed { analysis, lines } = analyse(&ScanResult { path: path.clone(), kind: Format::Rar, sfx_offset: 44 }, Lines::Best).unwrap();
+        let Analysed { analysis, lines } = analyse(&ScanResult { path: path.clone(), kind: Format::Rar, sfx_offset: 44 }, Lines::Best, Zip1Checks::default()).unwrap();
         assert_eq!((analysis.format, analysis.offset), (Format::Rar, 44), "the archive starts behind the program");
         assert_eq!(analysis.path, path.display().to_string());
         assert_eq!(lines.len(), 1);
         assert_eq!((lines[0].tag, lines[0].mode), (Tag::Rar50, 46800));
 
         // the line is the one the bare archive gives
-        let bare = analyse(&ScanResult { path: PathBuf::from("tests/fixtures/rar-50/v730_p_m3.rar"), kind: Format::Rar, sfx_offset: 0 }, Lines::Best).unwrap();
+        let bare = analyse(&ScanResult { path: PathBuf::from("tests/fixtures/rar-50/v730_p_m3.rar"), kind: Format::Rar, sfx_offset: 0 }, Lines::Best, Zip1Checks::default()).unwrap();
         assert_eq!(bare.lines[0].text, lines[0].text);
         assert_eq!(bare.analysis.offset, 0);
 
         // a file that is gone by the time it is processed is an error for that archive
         std::fs::remove_file(&path).unwrap();
-        let error = analyse(&ScanResult { path, kind: Format::Rar, sfx_offset: 44 }, Lines::Best).unwrap_err();
+        let error = analyse(&ScanResult { path, kind: Format::Rar, sfx_offset: 44 }, Lines::Best, Zip1Checks::default()).unwrap_err();
         assert!(error.to_string().starts_with("cannot read the file"), "{error}");
     }
 
@@ -568,7 +571,7 @@ mod tests {
         let mut encrypted = 0;
         for found in &scan.archives {
             for wanted in [Lines::Best, Lines::All] {
-                let Ok(Analysed { analysis, lines }) = analyse(found, wanted) else { continue };
+                let Ok(Analysed { analysis, lines }) = analyse(found, wanted, Zip1Checks::default()) else { continue };
                 if analysis.is_encrypted() {
                     encrypted += 1;
                     assert!(!lines.is_empty() || !analysis.no_line.is_empty(), "{}: encrypted, and neither a line nor a reason", analysis.path);

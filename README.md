@@ -117,7 +117,7 @@ archivewolf attack zip-crypto archive.zip -o open.zip
 
 ```text
 archivewolf info   <PATHS>... [--entries] [--json]
-archivewolf hash   <PATHS>... [--all] [--mode <MODE>] [--json]
+archivewolf hash   <PATHS>... [--all] [--no-shared-checks] [--mode <MODE>] [--json]
 archivewolf attack rar-13     <ARCHIVE> --output <FILE> [--budget <TIME>]
 archivewolf attack zip-crypto <ARCHIVE>... [--known <PATH>]... [--output <FILE>] [--budget <TIME>]
 ```
@@ -280,9 +280,21 @@ The first and the last line of that output are on standard error. The three hash
 | Option | Effect |
 | --- | --- |
 | none | One line for each scheme in an archive, from the entry whose line proves most and, among those, costs a cracker least |
-| `--all` | A line for every encrypted entry or folder that can have one. It is for archives whose entries do not share one password |
+| `--all` | A line for every encrypted entry or folder that can have one, not only for the best one |
+| `--no-shared-checks` | Do not take the entries of a ZIP archive to share one password: a `$zip$1$` line carries the check of its own entry and of no other. It goes with and without `--all` |
 | `--mode MODE` | Only the lines of that hashcat mode. A number that is no mode `hash` writes lines for is refused, with the modes there are |
 | `--json` | One object for each line: the path of its archive, its entry, its scheme, its mode, the tag of the line, what it proves, and the line |
+
+#### One password for an archive
+
+A `$zip$1$` line carries the encryption header of its entry with the byte the end of it decrypts to, the check, and the data of the entry behind that. hashcat tests the check first, which costs next to nothing, and the data only for the candidates that pass it. One check lets one wrong password in 256 through to the data, and that is what makes a line slow.
+
+So `hash` takes the entries of an archive to share one password, as the entries of nearly every archive do, and gives a line the checks of up to seven other entries behind its own. That holds for the one line of an archive and for every line of `--all`. For an archive whose entries have passwords of their own, such a line finds none of them: `--no-shared-checks` writes every line with the check of its own entry alone, to be cracked one by one.
+
+Two rules decide what a line tests:
+
+- **A check is one byte, for every archive.** Every writer ends the header with one check byte. Some put a second one in front of it (PKZIP before 2.0, Info-ZIP `zip`) and others a random byte (7-Zip), and nothing in an archive proves which: programs name the version of another and fill one byte. A check of two bytes on a header that has one rejects the right password, and a line that cannot be cracked is worse than a line that is slow.
+- **From 56 bits of checks on, a line is tested on its checks alone.** A check of one byte tests 8 bits, or 7 when it can be one of two values, as with an entry that has a data descriptor. Once the checks of a line come to 56 bits, mode 46100 gives up the test of its data when that is a Deflate stream, whole or cut, or the signature of bzip2 or xz: such a line is `weak`, and a password found with it has to be confirmed by opening the archive. A wrong password gets past 56 bits about once in 14 days at 60 billion a second. A stored entry keeps its CRC-32.
 
 #### Using the lines with hashcat
 

@@ -46,18 +46,38 @@ use crate::line::Lines;
 use crate::line::Note;
 use crate::line::Proves;
 use crate::line::Tag;
+use crate::line::Zip1Checks;
 
 fn fixture(rel: &str, wanted: Lines) -> Analysed {
     let source = Source::open(Path::new(&format!("tests/fixtures/{rel}")), 0).unwrap();
-    analyse(&source, wanted).unwrap()
+    analyse(&source, wanted, Zip1Checks::default()).unwrap()
 }
 
 fn built(members: &[Member<'_>], wanted: Lines) -> Analysed {
-    analyse(&Source::from_bytes(Zip::of(members).build()), wanted).unwrap()
+    analyse(&Source::from_bytes(Zip::of(members).build()), wanted, Zip1Checks::default()).unwrap()
 }
 
 fn bytes(archive: Vec<u8>, wanted: Lines) -> Analysed {
-    analyse(&Source::from_bytes(archive), wanted).unwrap()
+    analyse(&Source::from_bytes(archive), wanted, Zip1Checks::default()).unwrap()
+}
+
+/// The lines of an archive of `members` when each carries the check of its own entry alone.
+fn built_alone(members: &[Member<'_>], wanted: Lines) -> Analysed {
+    analyse(&Source::from_bytes(Zip::of(members).build()), wanted, Zip1Checks::Own).unwrap()
+}
+
+/// The checks of a `$zip$1$` line, each as the first byte of its header and what stands behind
+/// the header: `("aa", "77/ab")`.
+fn checks_of(line: &str) -> Vec<(String, String)> {
+    let fields: Vec<&str> = line.split('*').collect();
+    let count: usize = fields[1].parse().unwrap();
+    fields[2..2 + count].iter().map(|check| check.split_once('/').unwrap()).map(|(header, values)| (header[..2].to_owned(), values.to_owned())).collect()
+}
+
+/// The data of a ZipCrypto entry whose encryption header is twelve times `mark`, so that its
+/// check is known in a line by its first byte.
+fn marked_data(mark: u8, stream: usize) -> Vec<u8> {
+    [vec![mark; 12], noise(stream)].concat()
 }
 
 fn codes(analysis: &Analysis) -> Vec<&'static str> {
@@ -109,31 +129,135 @@ fn zip_crypto_with_one_check_byte() {
     }
 }
 
-/// PKZIP before 2.0 wrote two check bytes. The writer is named by "version made by": APPNOTE
-/// 6.1.6 ties the width to the version of PKZIP that wrote the entry, and writers at 2.0 and
-/// later put "version needed" 1.0 on a stored entry and fill one byte (Info-ZIP fills both,
-/// libzip one).
+/// PKZIP before 2.0 wrote two check bytes (APPNOTE 6.1.6), and Info-ZIP `zip` fills both to
+/// this day. A line tests one all the same, whatever an entry names as its writer: other
+/// programs name those versions too and fill one byte, and a check of two bytes on a header
+/// that has one rejects the right password.
 #[test]
-fn zip_crypto_with_two_check_bytes() {
-    let Analysed { analysis, lines } = fixture("zip-crypto/gen_own_zc_pkzip1_twobyte.zip", Lines::Best);
-    assert!(analysis.entry_list.iter().all(|entry| entry.protection.as_ref().unwrap().parameters.check.first() == Some(&Check::new(CheckKind::CheckByte, 16))));
-    assert_eq!(analysis.schemes.len(), 1);
-    let check = lines[0].text.split('*').nth(2).unwrap();
-    assert_eq!(check.split('/').nth(1).map(str::len), Some(4), "{check}");
+fn zip_crypto_is_tested_on_one_check_byte_whatever_its_writer_is_named() {
+    // made by version 1.0 and 1.1 with two check bytes, Info-ZIP zip, classic minizip (version 0)
+    // and WinRAR, which all fill both bytes
+    for rel in ["zip-crypto/gen_own_zc_pkzip1_twobyte.zip", "zip-crypto/gen_infozip_six.zip", "zip-crypto/gen_minizip_glibc.zip", "zip-crypto/gen_winrar_723.zip"] {
+        let Analysed { analysis, lines } = fixture(rel, Lines::Best);
+        assert!(analysis.entry_list.iter().filter_map(|entry| entry.protection.as_ref()).all(|protection| protection.parameters.check.first() == Some(&Check::new(CheckKind::CheckByte, 8))), "{rel}");
+        assert_eq!(analysis.schemes.len(), 1, "{rel}");
+        let checks = checks_of(&lines[0].text);
+        assert!(checks.len() > 1 && checks.iter().all(|(_, values)| values.split('/').all(|value| value.len() == 2)), "{rel}: {}", lines[0].text);
+    }
 
-    // the same entry from a writer at 1.1 and from one at 2.0 that says it needs 1.0
+    // the marks one by one: a version below 2.0, the version of zip with a data descriptor and
+    // the mode of a file, the version of WinRAR
     let data = zip_crypto_data(40);
-    let Analysed { analysis, lines } = built(&[Member { made_by: 11, version: 10, ..member("old.bin", 1, &data) }], Lines::Best);
-    assert_eq!(protection(&analysis, 0).parameters.check[0], Check::new(CheckKind::CheckByte, 16));
-    assert_eq!(lines[0].text.split('*').nth(2).unwrap().len(), 24 + 1 + 4);
-    let Analysed { analysis, lines } = built(&[Member { made_by: 20, version: 10, ..member("new.bin", 1, &data) }], Lines::Best);
-    assert_eq!(protection(&analysis, 0).parameters.check[0], Check::new(CheckKind::CheckByte, 8));
-    assert_eq!(lines[0].text.split('*').nth(2).unwrap().len(), 24 + 1 + 2);
+    for member in [
+        Member { made_by: 11, version: 10, ..member("pkzip-1.1.bin", 1, &data) },
+        Member { made_by: 0, ..member("version-0.bin", 1, &data) },
+        Member { made_by: 14, version: 14, ..member("version-1.4.bin", 3, &data) },
+        Member { made_by: 0x031E, external: 0o100_644 << 16, ..member("zip.bin", 9, &data) },
+        Member { made_by: 0x001F, ..member("winrar.bin", 9, &data) },
+        Member { made_by: 20, version: 10, ..member("new.bin", 1, &data) },
+    ] {
+        let Analysed { analysis, lines } = built(&[member], Lines::Best);
+        assert_eq!(protection(&analysis, 0).parameters.check[0], Check::new(CheckKind::CheckByte, 8), "{}", member.name);
+        assert!(checks_of(&lines[0].text).iter().all(|(_, values)| values.split('/').all(|value| value.len() == 2)), "{}: {}", member.name, lines[0].text);
+    }
 
-    // an archive with both widths has two rows of one scheme and one key group
+    // an archive of entries with both kinds of marks is one row of one scheme and one key group
     let analysis = built(&[Member { made_by: 11, ..member("old.bin", 1, &data) }, member("new.bin", 1, &data)], Lines::Best).analysis;
-    assert_eq!(analysis.schemes.iter().map(|row| (row.scheme, row.entries)).collect::<Vec<_>>(), [(Scheme::ZipCrypto, Some(1)), (Scheme::ZipCrypto, Some(1))]);
+    assert_eq!(analysis.schemes.iter().map(|row| (row.scheme, row.entries)).collect::<Vec<_>>(), [(Scheme::ZipCrypto, Some(2))]);
     assert!(!analysis.mixed && analysis.entry_list.iter().all(|entry| entry.key_group == Some(1)));
+}
+
+/// The entries of an archive are taken to share one password, so a line carries the checks of
+/// other entries behind its own, whatever its data proves: the mode tests the headers first, and
+/// every header keeps wrong passwords away from the data. A check that names one value goes in
+/// before one that names two, and entries that agree in that keep the order of the ranking.
+#[test]
+fn a_zip_crypto_line_carries_the_checks_of_the_other_entries() {
+    let (first, later, last) = (marked_data(0xF1, 100), marked_data(0xB2, 300), marked_data(0xB1, 200));
+    let (streamed, same_top) = (marked_data(0xC1, 150), marked_data(0xC2, 400));
+    let members = [
+        // a data descriptor: the top byte of the file time, and that of the CRC-32 beside it
+        Member { method: 8, time: 0x7788, crc: Some(0xAB12_3456), ..member("streamed.bin", 9, &streamed) },
+        // one value, twice: the smaller entry ranks first
+        Member { method: 8, crc: Some(0x1100_0000), ..member("later.bin", 1, &later) },
+        Member { method: 8, crc: Some(0x2200_0000), ..member("last.bin", 1, &last) },
+        // a data descriptor whose two bytes are the same: one value
+        Member { method: 8, time: 0x3388, crc: Some(0x3312_3456), ..member("same-top.bin", 9, &same_top) },
+        // the smallest stream that decodes: the entry of the line
+        Member { method: 8, crc: Some(0xEE00_0000), ..member("first.bin", 1, &first) },
+    ];
+    let pairs = |expected: &[(&str, &str)]| -> Vec<(String, String)> { expected.iter().map(|(header, values)| ((*header).to_owned(), (*values).to_owned())).collect() };
+
+    let Analysed { lines, .. } = built(&members, Lines::Best);
+    assert_eq!((lines.len(), lines[0].entry, lines[0].proves, lines[0].note), (1, Some(4), Proves::Exact, None));
+    assert_eq!(checks_of(&lines[0].text), pairs(&[("f1", "ee"), ("b1", "22"), ("b2", "11"), ("c2", "33"), ("c1", "77/ab")]), "{}", lines[0].text);
+
+    // a line for every entry: each carries the others in the same order behind its own
+    let all = built(&members, Lines::All).lines;
+    assert_eq!(all.iter().map(|line| line.entry).collect::<Vec<_>>(), [Some(4), Some(0), Some(2), Some(1), Some(3)]);
+    assert_eq!(checks_of(&all[1].text), pairs(&[("c1", "77/ab"), ("f1", "ee"), ("b1", "22"), ("b2", "11"), ("c2", "33")]), "{}", all[1].text);
+    assert!(all.iter().all(|line| checks_of(&line.text).len() == 5));
+
+    // and the check of its own entry alone when the entries are not taken to share a password
+    let own = built_alone(&members, Lines::Best).lines;
+    assert_eq!((own.len(), own[0].entry, checks_of(&own[0].text)), (1, Some(4), pairs(&[("f1", "ee")])));
+    assert_eq!(own[0].text.rsplit('*').next(), lines[0].text.rsplit('*').next(), "the data is the same");
+    let own = built_alone(&members, Lines::All).lines;
+    assert_eq!(own.len(), 5);
+    assert!(own.iter().zip(&all).all(|(own, shared)| checks_of(&own.text) == checks_of(&shared.text)[..1] && own.entry == shared.entry));
+
+    // a stored entry alone is confirmed by its CRC-32 and its check, and its line says so
+    let stored = [member("a.bin", 1, &first), member("b.bin", 1, &later)];
+    assert_eq!(built(&stored, Lines::Best).lines[0].note, None);
+    assert_eq!(built_alone(&stored, Lines::Best).lines[0].note, Some(Note::StoredAlone));
+}
+
+/// From 56 bits of checks on, mode 46100 tests a line on its headers alone and gives up the test
+/// of its data when that is a deflate stream, whole or cut, or the signature of bzip2 and xz
+/// (`zip1_drop_data` in `zip_traditional.c`). Such a line is `weak` and says why. A stored entry
+/// keeps its CRC-32. A check that names two values tests 7 bits, so eight of them are 56, the most
+/// an archive of Info-ZIP `zip` reaches in one line.
+#[test]
+fn a_zip_crypto_line_is_tested_on_its_headers_alone_from_56_bits() {
+    let data: Vec<Vec<u8>> = (0..10_u8).map(|n| marked_data(0xD0 + n, 100 + usize::from(n) * 10)).collect();
+    let shape = |lines: &[crate::line::Line]| -> Vec<(usize, Proves)> { lines.iter().map(|line| (checks_of(&line.text).len(), line.proves)).collect() };
+
+    // bzip2 and xz are tested by their signature until seven checks of one value come to 56 bits
+    for method in [12_u16, 95] {
+        let members: Vec<Member<'_>> = data.iter().map(|data| Member { method, ..member("a.bin", 1, data) }).collect();
+        assert_eq!(shape(&built(&members, Lines::Best).lines), [(8, Proves::Weak { bits: 64 })], "method {method}");
+        assert_eq!(shape(&built(&members, Lines::All).lines), [(8, Proves::Weak { bits: 64 }); 10], "method {method}");
+        assert_eq!(shape(&built(&members[..7], Lines::Best).lines), [(7, Proves::Weak { bits: 56 })], "method {method}");
+        assert_eq!(shape(&built(&members[..6], Lines::Best).lines), [(6, Proves::Structural)], "method {method}");
+        assert_eq!(shape(&built_alone(&members, Lines::Best).lines), [(1, Proves::Structural)], "method {method}");
+    }
+
+    // a deflate stream over a megabyte goes in cut, and its line takes seven of the others
+    let long = marked_data(0xE0, (1 << 20) + 500);
+    let mut members: Vec<Member<'_>> = data.iter().map(|data| member("stored.bin", 1, data)).collect();
+    members.push(Member { method: 8, ..member("long.bin", 1, &long) });
+    let lines = built(&members, Lines::Best).lines;
+    assert_eq!((lines[0].entry, lines[0].proves, lines[0].note), (Some(10), Proves::Weak { bits: 64 }, Some(Note::HeadersAlone { bits: 64, checks: 8 })));
+    assert_eq!(checks_of(&lines[0].text).iter().map(|(header, _)| header.as_str()).collect::<Vec<_>>(), ["e0", "d0", "d1", "d2", "d3", "d4", "d5", "d6"], "the entry with the data stays first");
+
+    // a stream that is in the line whole is held against its CRC-32 only under 56 bits
+    let whole: Vec<Member<'_>> = data.iter().map(|data| Member { method: 8, ..member("a.bin", 1, data) }).collect();
+    assert_eq!(shape(&built(&whole, Lines::Best).lines), [(8, Proves::Weak { bits: 64 })]);
+    assert_eq!(built(&whole, Lines::Best).lines[0].note, Some(Note::HeadersAlone { bits: 64, checks: 8 }));
+    assert_eq!(shape(&built(&whole[..6], Lines::Best).lines), [(6, Proves::Exact)]);
+
+    // a data descriptor leaves two values for each check, the top bytes of the time and of the
+    // CRC-32: eight such checks are 56 bits, and seven stay under
+    let streamed: Vec<Member<'_>> = data.iter().map(|data| Member { method: 8, time: 0x1188, crc: Some(0x2200_3456), ..member("a.bin", 9, data) }).collect();
+    assert_eq!(shape(&built(&streamed, Lines::Best).lines), [(8, Proves::Weak { bits: 56 })]);
+    assert_eq!(shape(&built(&streamed[..7], Lines::Best).lines), [(7, Proves::Exact)]);
+
+    // a stored entry keeps its CRC-32, and a line without data takes every check there is room
+    // for: they are all it tests
+    let stored: Vec<Member<'_>> = data.iter().map(|data| member("stored.bin", 1, data)).collect();
+    assert_eq!(shape(&built(&stored, Lines::Best).lines), [(8, Proves::Exact)]);
+    let no_decoder: Vec<Member<'_>> = data.iter().map(|data| Member { method: 14, ..member("a.lzma", 1, data) }).collect();
+    assert_eq!(shape(&built(&no_decoder, Lines::Best).lines), [(8, Proves::Weak { bits: 64 })]);
 }
 
 /// A method hashcat has no decoder for: the line tests the check bytes of the headers and
@@ -486,7 +610,7 @@ fn an_encrypted_central_directory_hides_the_entries() {
     assert!(analysis.schemes[0].parameters.kdf.is_none());
 
     // compressed and not encrypted: not a directory this tool unpacks, and said so
-    let error = analyse(&Source::from_bytes(Zip::of(&members).directory_protection(8, 0, 0, 0).build()), Lines::Best).unwrap_err();
+    let error = analyse(&Source::from_bytes(Zip::of(&members).directory_protection(8, 0, 0, 0).build()), Lines::Best, Zip1Checks::default()).unwrap_err();
     assert!(error.to_string().contains("compressed with method 8"), "{error:#}");
 }
 
@@ -912,7 +1036,7 @@ fn the_volumes_of_a_split_archive_written_by_zip() {
     std::fs::write(dir.path().join("c-last.txt"), b"the last entry is whole in the last volume\n").unwrap();
     let status = std::process::Command::new("zip").current_dir(dir.path()).args(["-q", "-0", "-s", "64k", "-P", "volumes", "set.zip", "a-first.txt", "b-large.bin", "c-last.txt"]).status().unwrap_or_else(|error| panic!("zip could not be started: {error}: the test needs Info-ZIP's zip"));
     assert!(status.success(), "zip failed: {status}");
-    let volume = |name: &str, wanted: Lines| analyse(&Source::open(&dir.path().join(name), 0).unwrap(), wanted).unwrap();
+    let volume = |name: &str, wanted: Lines| analyse(&Source::open(&dir.path().join(name), 0).unwrap(), wanted, Zip1Checks::default()).unwrap();
     let listed = |analysis: &Analysis| analysis.entry_list.iter().map(|entry| (entry.name.clone().unwrap(), entry.state, entry.split.unwrap())).collect::<Vec<_>>();
 
     let Analysed { analysis, lines } = volume("set.z01", Lines::All);
@@ -931,5 +1055,5 @@ fn the_volumes_of_a_split_archive_written_by_zip() {
     // asked for the best line, the entries of other volumes are not asked at all
     assert!(volume("set.zip", Lines::Best).analysis.no_line.is_empty());
     // a volume between the two is the middle of an entry and no archive
-    assert!(analyse(&Source::open(&dir.path().join("set.z02"), 0).unwrap(), Lines::Best).is_err());
+    assert!(analyse(&Source::open(&dir.path().join("set.z02"), 0).unwrap(), Lines::Best, Zip1Checks::default()).is_err());
 }

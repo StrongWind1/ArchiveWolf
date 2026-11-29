@@ -34,6 +34,7 @@ use super::craft::noise;
 use super::craft::pkware_extra;
 use crate::formats::source::Source;
 use crate::line::Lines;
+use crate::line::Zip1Checks;
 
 /// The fixtures that are mutated: one or more of every scheme and of every shape the parser
 /// has a path for, each small enough to be analysed thousands of times.
@@ -195,7 +196,7 @@ fn mutated_archives_are_analysed_without_a_panic_and_without_delay() {
     let seeds = seeds();
     // every seed is an archive the analysis accepts as it is
     for (index, seed) in seeds.iter().enumerate() {
-        assert!(analyse(&Source::from_bytes(seed.clone()), Lines::All).is_ok(), "seed {index} does not parse");
+        assert!(analyse(&Source::from_bytes(seed.clone()), Lines::All, Zip1Checks::default()).is_ok(), "seed {index} does not parse");
     }
 
     let cases = (0..seeds.len(), vec(mutation(), 1..5));
@@ -208,7 +209,7 @@ fn mutated_archives_are_analysed_without_a_panic_and_without_delay() {
         for wanted in [Lines::Best, Lines::All] {
             let started = Instant::now();
             // an error is an answer: the archive does not parse
-            if let Ok(analysed) = analyse(&Source::from_bytes(data.clone()), wanted) {
+            if let Ok(analysed) = analyse(&Source::from_bytes(data.clone()), wanted, Zip1Checks::default()) {
                 // what `info` names is what `hash` writes, and every line is one a mode can be named for
                 if analysed.analysis.lines.len() != analysed.lines.len() || analysed.lines.iter().any(|line| !line.text.ends_with("$/zip$")) {
                     return Err(TestCaseError::fail(format!("{} lines named, {} written", analysed.analysis.lines.len(), analysed.lines.len())));
@@ -233,7 +234,7 @@ fn an_archive_cut_at_any_byte_is_analysed_without_a_panic() {
         let data = std::fs::read(format!("tests/fixtures/{rel}")).unwrap();
         for cut in 0..=data.len() {
             for piece in [&data[..cut], &data[cut..]] {
-                drop(analyse(&Source::from_bytes(piece.to_vec()), Lines::All));
+                drop(analyse(&Source::from_bytes(piece.to_vec()), Lines::All, Zip1Checks::default()));
             }
         }
     }

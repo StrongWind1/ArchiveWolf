@@ -102,12 +102,32 @@ pub(crate) fn locate(source: &Source, entry: &ZipEntry) -> Data {
     }
 }
 
-/// The header check of a ZipCrypto entry whose data starts at `start`: its 12 encrypted bytes
-/// and what the end decrypts to. `None` for an entry too short to have the header.
+/// What the end of the encryption header of `entry` decrypts to, and a second value its writer
+/// may have used instead.
 ///
 /// A writer that knew the CRC-32 put its top byte last. One that wrote the data descriptor (bit 3)
 /// did not know it yet and used the top byte of the file time, which is why the CRC-32 is named as
-/// an alternative there. Only PKZIP before 2.0 wrote two meaningful bytes.
+/// an alternative there.
+fn zip1_values(entry: &ZipEntry) -> (u16, Option<u16>) {
+    let from_crc = u16::try_from(entry.crc32 >> 16).unwrap_or(0);
+    if entry.flags & FLAG_DATA_DESCRIPTOR == 0 { (from_crc, None) } else { (entry.last_mod_time, Some(from_crc)) }
+}
+
+/// Whether the check of `entry` names two values: the top byte of the file time and that of the
+/// CRC-32, when they differ. Such a check lets twice as many wrong passwords pass.
+pub(crate) fn zip1_names_two_values(entry: &ZipEntry) -> bool {
+    let (value, alternative) = zip1_values(entry);
+    alternative.is_some_and(|other| other >> 8 != value >> 8)
+}
+
+/// The header check of a ZipCrypto entry whose data starts at `start`: its 12 encrypted bytes
+/// and what the last of them decrypts to. `None` for an entry too short to have the header.
+///
+/// The check is one byte wide for every entry. Every writer fills the last byte. Some fill the
+/// byte in front of it as well (PKZIP before 2.0, Info-ZIP `zip`) and others leave it random
+/// (7-Zip), and nothing in the central directory proves which: a program can name the version
+/// of another, and does. A check of two bytes on a header that has one rejects the right
+/// password, which no speed is worth.
 pub(crate) fn zip1_check(source: &Source, entry: &ZipEntry, start: u64) -> Option<Zip1Check> {
     if entry.compressed_size < ZIP_CRYPTO_HEADER {
         return None;
@@ -115,10 +135,8 @@ pub(crate) fn zip1_check(source: &Source, entry: &ZipEntry, start: u64) -> Optio
     let mut header = [0_u8; ZIP_CRYPTO_HEADER_LEN];
     source.read_exact_at(start, &mut header).ok()?;
 
-    let from_crc = u16::try_from(entry.crc32 >> 16).unwrap_or(0);
-    let from_time = entry.last_mod_time;
-    let two_bytes = entry.two_byte_check;
-    Some(if entry.flags & FLAG_DATA_DESCRIPTOR == 0 { Zip1Check { header, two_bytes, value: from_crc, alternative: None } } else { Zip1Check { header, two_bytes, value: from_time, alternative: Some(from_crc) } })
+    let (value, alternative) = zip1_values(entry);
+    Some(Zip1Check { header, two_bytes: false, value, alternative })
 }
 
 /// The start of the encrypted stream of a ZipCrypto entry behind its 12-byte header: as much
@@ -356,9 +374,14 @@ mod tests {
 
         let check = zip1_check(&source, &entries[0], start_of(&source, &entries[0])).unwrap();
         assert_eq!(check, Zip1Check { header: header.clone().try_into().unwrap(), two_bytes: false, value: 0xAB12, alternative: None });
-        // a data descriptor: the file time, and the CRC-32 as the value some writers use all the same
+        assert!(!zip1_names_two_values(&entries[0]));
+        // a data descriptor: the file time, and the CRC-32 as the value some writers use all the same.
+        // The entry names PKZIP 1.1 as its writer, and its check is one byte wide all the same
         let check = zip1_check(&source, &entries[1], start_of(&source, &entries[1])).unwrap();
-        assert_eq!(check, Zip1Check { header: header.try_into().unwrap(), two_bytes: true, value: 0x7788, alternative: Some(0xAB12) });
+        assert_eq!(check, Zip1Check { header: header.try_into().unwrap(), two_bytes: false, value: 0x7788, alternative: Some(0xAB12) });
+        assert!(zip1_names_two_values(&entries[1]));
+        // a time and a CRC-32 with the same top byte are one value
+        assert!(!zip1_names_two_values(&ZipEntry { last_mod_time: 0xAB88, ..entries[1].clone() }));
         assert_eq!(zip1_check(&source, &entries[2], start_of(&source, &entries[2])), None, "eleven bytes hold no header");
 
         let start = start_of(&source, &entries[0]);

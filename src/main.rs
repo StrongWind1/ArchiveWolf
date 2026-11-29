@@ -11,6 +11,7 @@ use archivewolf::cli::AttackCommand;
 use archivewolf::cli::Cli;
 use archivewolf::cli::Command;
 use archivewolf::cli::ExitStatus;
+use archivewolf::line::Zip1Checks;
 use archivewolf::output::sanitize;
 use archivewolf::output::shell_quote;
 use archivewolf::run::HashRequest;
@@ -98,7 +99,10 @@ fn say(line: &str) {
 fn run(cli: &Cli) -> anyhow::Result<ExitStatus> {
     match &cli.command {
         Command::Info { paths, entries, json } => Ok(archivewolf::run::run_info(paths, InfoRequest { entries: *entries, json: *json }).exit_status()),
-        Command::Hash { paths, all, mode, json } => Ok(archivewolf::run::run_hash(paths, HashRequest { all: *all, mode: *mode, json: *json, quiet: cli.quiet }).exit_status()),
+        Command::Hash { paths, all, no_shared_checks, mode, json } => {
+            let checks = if *no_shared_checks { Zip1Checks::Own } else { Zip1Checks::Shared };
+            Ok(archivewolf::run::run_hash(paths, HashRequest { all: *all, mode: *mode, checks, json: *json, quiet: cli.quiet }).exit_status())
+        },
         Command::Attack(AttackCommand::Rar13 { archive, output, budget }) => attack_rar_13(archive, output, rar_13::Options { budget: *budget, quiet: cli.quiet }),
         Command::Attack(AttackCommand::ZipCrypto(args)) => zip_crypto::run(&zip_crypto::Options {
             archives: args.archives.clone(),

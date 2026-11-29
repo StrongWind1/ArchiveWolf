@@ -36,6 +36,7 @@ use super::data_extract::zip_winzip_overhead;
 use super::data_extract::zip_winzip_salt;
 use super::data_extract::zip1_check;
 use super::data_extract::zip1_data;
+use super::data_extract::zip1_names_two_values;
 use super::encryption::ZipEncryption;
 use super::encryption::aes_strength_bits;
 use super::extra_fields::ZipPkwareExtra;
@@ -45,12 +46,14 @@ use super::known::claim::Claim;
 use super::known::writer::HeaderMark;
 use super::known::writer::Writer;
 use super::known::writer::header_mark;
+use super::lines::ZIP1_DROP_BITS;
 use super::lines::ZIP1_MAX_CHECKS;
 use super::lines::Zip1Check;
 use super::lines::Zip1Input;
 use super::lines::emit_zip1;
 use super::lines::emit_zip2;
 use super::lines::emit_zip3;
+use super::lines::zip1_header_bits;
 use super::parser::ZipEntry;
 use super::parser::filename_lossy;
 use super::parser::parse;
@@ -100,6 +103,7 @@ use crate::line::Line;
 use crate::line::Lines;
 use crate::line::Note;
 use crate::line::Proves;
+use crate::line::Zip1Checks;
 
 /// What was found out about one entry beyond what its headers say.
 #[derive(Debug, Clone)]
@@ -118,8 +122,9 @@ struct Seen {
 /// A line that was built: its text, what it proves, and the remark on it.
 type Built = (String, Proves, Option<Note>);
 
-/// Analyse one ZIP archive and build its lines: the best of each scheme, or every one.
-pub(crate) fn analyse(source: &Source, wanted: Lines) -> anyhow::Result<Analysed> {
+/// Analyse one ZIP archive and build its lines: the best of each scheme, or every one. `checks`
+/// says whether a `$zip$1$` line carries the checks of other entries beside its own.
+pub(crate) fn analyse(source: &Source, wanted: Lines, checks: Zip1Checks) -> anyhow::Result<Analysed> {
     let path = source.path();
     let archive = parse(source)?;
 
@@ -150,7 +155,7 @@ pub(crate) fn analyse(source: &Source, wanted: Lines) -> anyhow::Result<Analysed
 
     known_without_a_key(source, &archive.entries, &seen, &mut parts);
 
-    let archive = Looked { source, path, entries: &archive.entries, seen: &seen };
+    let archive = Looked { source, path, entries: &archive.entries, seen: &seen, checks };
     archive.zip_crypto_lines(wanted, &mut parts)?;
     archive.zip_winzip_lines(wanted, &mut parts)?;
     archive.pkware_lines(wanted, &mut parts)?;
@@ -318,9 +323,9 @@ fn protection(source: &Source, entry: &ZipEntry, seen: &Seen) -> Option<Protecti
     Some(match entry.encryption {
         ZipEncryption::None => return None,
         ZipEncryption::ZipCrypto => {
-            // the width of the check is the one the line is built with
-            let check_bits = if entry.two_byte_check { 16 } else { 8 };
-            Protection { scheme: Scheme::ZipCrypto, parameters: Parameters { cipher: Some(Cipher::ZipCrypto), key_bits: Some(96), check: vec![Check::new(CheckKind::CheckByte, check_bits), Check::new(CheckKind::Crc32, 32)], ..Parameters::default() }, salt: Salt::None }
+            // the width of the check is the one the line is built with: one byte, whatever the
+            // entry names as its writer
+            Protection { scheme: Scheme::ZipCrypto, parameters: Parameters { cipher: Some(Cipher::ZipCrypto), key_bits: Some(96), check: vec![Check::new(CheckKind::CheckByte, 8), Check::new(CheckKind::Crc32, 32)], ..Parameters::default() }, salt: Salt::None }
         },
         ZipEncryption::ZipWinzip { ae_version, strength, .. } => {
             let mut check = vec![Check::new(CheckKind::Verifier, 16), Check::new(CheckKind::Hmac, 80)];
@@ -392,6 +397,11 @@ fn zip1_strength(entry: &ZipEntry, plan: Zip1Plan, checks: &[Zip1Check]) -> (Pro
         },
         Proof::Checksum if count == 1 => (Proves::Exact, Some(Note::StoredAlone)),
         Proof::Checksum => (Proves::Exact, None),
+        // from enough bits of checks on, the mode tests the headers alone and lets a stream go
+        Proof::Stream if zip1_header_bits(checks) >= ZIP1_DROP_BITS => {
+            let bits = zip1_header_bits(checks);
+            (Proves::Weak { bits }, Some(Note::HeadersAlone { bits, checks: count }))
+        },
         // a stream that is there in full is held against its CRC-32; one that is cut has to decode
         Proof::Stream if plan.data == DataPlan::Full => (Proves::Exact, None),
         Proof::Stream => (Proves::Structural, None),
@@ -404,6 +414,8 @@ struct Looked<'a> {
     path: &'a Path,
     entries: &'a [ZipEntry],
     seen: &'a [Seen],
+    /// Whose checks a `$zip$1$` line carries.
+    checks: Zip1Checks,
 }
 
 impl Looked<'_> {
@@ -472,7 +484,33 @@ impl Looked<'_> {
     /// The `$zip$1$` lines.
     fn zip_crypto_lines(&self, wanted: Lines, parts: &mut Parts) -> anyhow::Result<()> {
         let ranked = self.ranked(|_, entry| (entry.encryption == ZipEncryption::ZipCrypto).then(|| score_zip_crypto(entry)));
-        Self::ask(Scheme::ZipCrypto, &ranked, wanted, parts, |index| self.zip1_entry(index).map(|_| ()), |index| self.zip1_line(index, &ranked, wanted))
+        let shared = self.zip1_shared(&ranked);
+        Self::ask(Scheme::ZipCrypto, &ranked, wanted, parts, |index| self.zip1_entry(index).map(|_| ()), |index| self.zip1_line(index, &shared))
+    }
+
+    /// The entries whose checks a `$zip$1$` line of this archive carries behind its own, each
+    /// with where its data starts, in the order they are taken: the strongest checks first,
+    /// which is one value before two, and behind that the order of `ranked`. None when a line
+    /// is to carry its own check alone.
+    ///
+    /// The order is worked out once for the archive, so that a line for every entry of a large
+    /// archive costs each line the few headers it reads and no more.
+    fn zip1_shared(&self, ranked: &[usize]) -> Vec<(usize, u64)> {
+        if self.checks == Zip1Checks::Own {
+            return Vec::new();
+        }
+        let mut shared: Vec<(bool, usize, u64)> = ranked
+            .iter()
+            .filter_map(|&index| {
+                let (entry, seen) = (self.entries.get(index)?, self.seen.get(index)?);
+                match (seen.state, seen.data) {
+                    (State::Encrypted, Data::Here(start)) if entry.compressed_size >= ZIP_CRYPTO_HEADER => Some((zip1_names_two_values(entry), index, start)),
+                    _ => None,
+                }
+            })
+            .collect();
+        shared.sort_by_key(|&(two_values, ..)| two_values);
+        shared.into_iter().map(|(_, index, start)| (index, start)).collect()
     }
 
     /// The entry at `index` and where its data starts, when its headers allow a `$zip$1$` line.
@@ -498,30 +536,26 @@ impl Looked<'_> {
         Ok((entry, start))
     }
 
-    /// The `$zip$1$` line of the entry at `index`, with the header checks of the entries at
-    /// `others` behind its own when the line rests on a checksum or on check bytes alone.
-    fn zip1_line(&self, index: usize, others: &[usize], wanted: Lines) -> Result<Built, NoLine> {
+    /// The `$zip$1$` line of the entry at `index`, with the header checks of the entries of
+    /// `shared` behind its own, in their order.
+    fn zip1_line(&self, index: usize, shared: &[(usize, u64)]) -> Result<Built, NoLine> {
         let (entry, start) = self.zip1_entry(index)?;
         let Some(first) = zip1_check(self.source, entry, start) else { return Err(self.unreadable(entry, &anyhow::anyhow!("its encryption header cannot be read"))) };
 
         let plan = plan_zip_crypto(entry);
         let data = zip1_data(self.source, entry, start, plan.data).map_err(|error| self.unreadable(entry, &error))?;
 
-        // A stream that decodes proves the password by itself. Anything weaker also tests the
-        // headers of the other entries, which assumes they share the password; `hash --all`
-        // gives every entry a line of its own for the archives where they do not. The mode
-        // reads eight checks.
+        // The mode tests the headers before the data, so the header of every other entry keeps
+        // wrong passwords away from the data test, whatever the data proves. That takes the
+        // entries to share the password, as the entries of nearly every archive do;
+        // `hash --no-shared-checks` leaves the other entries out for the archives where they
+        // do not. The mode reads eight checks.
         let mut checks = vec![first];
-        if wanted == Lines::Best && plan.proof != Proof::Stream {
-            let encrypted = others.iter().filter(|&&other| other != index).filter_map(|&other| Some((self.entries.get(other)?, self.seen.get(other)?)));
-            checks.extend(
-                encrypted
-                    .filter_map(|(other, seen)| match (seen.state, seen.data) {
-                        (State::Encrypted, Data::Here(start)) => zip1_check(self.source, other, start),
-                        _ => None,
-                    })
-                    .take(ZIP1_MAX_CHECKS - 1),
-            );
+        for &(other, start) in shared.iter().filter(|(other, _)| *other != index) {
+            if checks.len() >= ZIP1_MAX_CHECKS {
+                break;
+            }
+            checks.extend(self.entries.get(other).and_then(|other| zip1_check(self.source, other, start)));
         }
 
         let (proves, note) = zip1_strength(entry, plan, &checks);
@@ -663,7 +697,7 @@ mod tests {
 
     fn analysed(rel: &str, wanted: Lines) -> Analysed {
         let source = Source::open(Path::new(&format!("tests/fixtures/{rel}")), 0).unwrap();
-        analyse(&source, wanted).unwrap()
+        analyse(&source, wanted, Zip1Checks::default()).unwrap()
     }
 
     #[test]
@@ -766,7 +800,7 @@ mod tests {
     }
 
     fn analysed_bytes(archive: Vec<u8>, wanted: Lines) -> Analysed {
-        analyse(&Source::from_bytes(archive), wanted).unwrap()
+        analyse(&Source::from_bytes(archive), wanted, Zip1Checks::default()).unwrap()
     }
 
     #[test]
@@ -799,9 +833,9 @@ mod tests {
         let source = Source::from_bytes(Zip::of(&[crate::formats::zip::craft::Member { size: Some(40), ..member("a.bin", 1, &[0x5A; 40]) }, member("b.bin", 1, &[0x5A; 12 + 40])]).build());
         let entries = parse(&source).unwrap().entries;
         let seen: Vec<Seen> = entries.iter().map(|entry| Seen { state: State::Encrypted, data: locate(&source, entry), refused: None, proof_not_run: true, pkware: None }).collect();
-        let looked = Looked { source: &source, path: Path::new("<memory>"), entries: &entries, seen: &seen };
-        assert_eq!(looked.zip1_line(0, &[0, 1], Lines::All), Err(NoLine::SizesDisagree));
-        assert!(looked.zip1_line(1, &[0, 1], Lines::All).is_ok());
+        let looked = Looked { source: &source, path: Path::new("<memory>"), entries: &entries, seen: &seen, checks: Zip1Checks::Own };
+        assert_eq!(looked.zip1_line(0, &[]), Err(NoLine::SizesDisagree));
+        assert!(looked.zip1_line(1, &[]).is_ok());
     }
 
     #[test]
