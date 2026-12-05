@@ -326,7 +326,7 @@ jobs:
       # commit. `npm install -g` of a pinned version would still resolve them anew on each run.
       # The files and rules are those of .markdownlint-cli2.jsonc, as for `make markdownlint`.
       - name: markdownlint
-        uses: DavidAnson/markdownlint-cli2-action@696eb3f2509270d7b882d2aa68347bc676e7af34  # v25.0.0
+        uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7  # v25.1.0
 
   unused-deps:
     name: unused deps (machete)
