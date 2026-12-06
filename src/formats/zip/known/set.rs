@@ -108,7 +108,7 @@ impl ByteSet {
     #[must_use]
     pub(crate) fn to_bytes(self) -> [u8; 32] {
         let mut bytes = [0_u8; 32];
-        for (chunk, word) in bytes.chunks_exact_mut(8).zip(self.0) {
+        for (chunk, word) in bytes.as_chunks_mut::<8>().0.iter_mut().zip(self.0) {
             chunk.copy_from_slice(&word.to_le_bytes());
         }
         bytes

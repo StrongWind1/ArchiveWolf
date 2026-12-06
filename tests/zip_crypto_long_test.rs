@@ -3,8 +3,6 @@
 //! of the machine. They are not part of the default run: `make test-zip-crypto` runs them,
 //! with an optimised build.
 
-#![expect(unused_crate_dependencies, reason = "integration test")]
-
 #[cfg(test)]
 mod tests {
     use std::path::Path;
@@ -196,7 +194,7 @@ mod tests {
         let output = attack(&[&format!("{FIXTURES}/gen_sharpziplib_net9.zip")]);
         let said = String::from_utf8_lossy(&output.stderr);
         assert_eq!(output.status.code(), Some(3), "{said}");
-        assert!(output.stdout.is_empty());
+        assert!(output.stdout.is_empty(), "{:?}", output.stdout);
         assert!(said.contains("no seed gives the first byte of every header: the archive was written on a runtime whose generator cannot be predicted"), "{said}");
     }
 
@@ -245,7 +243,7 @@ mod tests {
             .unwrap();
         let said = String::from_utf8_lossy(&output.stderr);
         assert_eq!(output.status.code(), Some(3), "{said}");
-        assert!(output.stdout.is_empty());
+        assert!(output.stdout.is_empty(), "{:?}", output.stdout);
         assert!(said.contains("spiral.svg: no keys. All ") && said.contains("The claim was a guess, and the guess was wrong."), "{said}");
 
         // the search took more than half a minute at a speed that is not the kept one: what

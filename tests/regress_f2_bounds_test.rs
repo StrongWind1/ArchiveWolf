@@ -5,7 +5,6 @@
 //! of memory. The binary runs with an empty PATH, since it starts no other program, and on Linux
 //! with its address space capped at 1 GiB, which no run here comes near and every one of the old
 //! failures went through.
-#![expect(unused_crate_dependencies, reason = "integration test")]
 
 use std::path::Path;
 use std::process::Command;

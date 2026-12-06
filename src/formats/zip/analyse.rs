@@ -738,7 +738,7 @@ mod tests {
     #[test]
     fn a_certificate_entry_has_no_line_and_says_why() {
         let Analysed { analysis, lines } = analysed("unknown-pw/edge_zip-forensic_securezip-strong-signed.zip", Lines::Best);
-        assert!(lines.is_empty());
+        assert!(lines.is_empty(), "{lines:?}");
         assert_eq!(analysis.no_line.len(), 1);
         assert_eq!((analysis.no_line[0].scheme, analysis.no_line[0].reason(), &analysis.no_line[0].why), (Scheme::ZipPkware, Reason::NoPassword, &NoLine::Certificate));
         assert!(analysis.findings.iter().any(|finding| finding.code() == "certificate"));

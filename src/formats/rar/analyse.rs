@@ -381,7 +381,7 @@ mod tests {
         let Analysed { analysis, lines } = fixture("rar-50/v730_hp_m5.rar", Lines::Best);
         assert_eq!((analysis.format, analysis.generation), (Format::Rar, Generation::Rar5));
         assert_eq!((analysis.headers, analysis.entries, analysis.coverage), (Headers::Encrypted, Entries::Hidden, Coverage::Unknown));
-        assert!(analysis.entry_list.is_empty());
+        assert!(analysis.entry_list.is_empty(), "{:?}", analysis.entry_list);
         assert_eq!(analysis.volume, None, "the header that says whether this is a volume is encrypted");
 
         let scheme = &analysis.schemes[0];
@@ -403,7 +403,7 @@ mod tests {
 
         // an archive that ends behind its encryption header has nothing to test
         let cut = analysed(rar5::archive(&[rar5::crypt_header(0, 0, 15), vec![0x77; 20]]), Lines::Best);
-        assert!(cut.lines.is_empty());
+        assert!(cut.lines.is_empty(), "{:?}", cut.lines);
         assert_eq!(cut.analysis.no_line, [Missing::for_scheme(Scheme::Rar50, NoLine::Unreadable)]);
         assert_eq!(cut.analysis.headers, Headers::Encrypted);
     }
@@ -436,7 +436,7 @@ mod tests {
             let Analysed { analysis, lines } = analysed(longer, Lines::Best);
             assert_eq!(texts(&lines), texts(&alone), "{} bytes appended", appended.len());
             assert_eq!(lines[0].note, Some(Note::BehindEndBlock { count: u64::try_from(appended.len()).unwrap() }));
-            assert!(analysis.no_line.is_empty());
+            assert!(analysis.no_line.is_empty(), "{:?}", analysis.no_line);
         }
     }
 
@@ -478,7 +478,7 @@ mod tests {
         bytes.extend((0..200_000_u32).map(|at| u8::try_from(at % 251).unwrap()));
         let Analysed { analysis, lines } = analysed(bytes, Lines::Best);
 
-        assert!(lines.is_empty());
+        assert!(lines.is_empty(), "{lines:?}");
         assert_eq!(analysis.no_line, [Missing::for_scheme(Scheme::Rar30, NoLine::Unreadable)]);
         assert_eq!(analysis.no_line[0].reason(), Reason::Damaged);
         assert_eq!((analysis.headers, analysis.entries), (Headers::Encrypted, Entries::Hidden));
@@ -493,7 +493,7 @@ mod tests {
         let bytes = rar5_of(vec![rar5_file(b"slow.txt", rar5::CHECK_VALUE, 25, 9, &[0x5A; 16]).block(), rar5::Entry { name: b"plain.txt", unpacked: 1, data: b"a", ..rar5::Entry::default() }.block()]);
         for wanted in [Lines::Best, Lines::All] {
             let Analysed { analysis, lines } = analysed(bytes.clone(), wanted);
-            assert!(lines.is_empty());
+            assert!(lines.is_empty(), "{lines:?}");
             let entry = &analysis.entry_list[0];
             assert_eq!((entry.state, entry.protection.as_ref().unwrap().scheme), (State::Encrypted, Scheme::Rar50));
             assert_eq!(entry.protection.as_ref().unwrap().parameters.kdf, Some(Kdf { name: KdfName::Pbkdf2HmacSha256, rounds: Some(1 << 25) }));
@@ -511,7 +511,7 @@ mod tests {
 
         // the headers: encrypted, with their parameters, and no line
         let Analysed { analysis, lines } = analysed(rar5::archive(&[rar5::crypt_header(0, rar5::CHECK_VALUE, 25), vec![0x77; 64]]), Lines::Best);
-        assert!(lines.is_empty());
+        assert!(lines.is_empty(), "{lines:?}");
         assert_eq!((analysis.headers, analysis.entries), (Headers::Encrypted, Entries::Hidden));
         assert_eq!(analysis.schemes[0].parameters.kdf, Some(Kdf { name: KdfName::Pbkdf2HmacSha256, rounds: Some(1 << 25) }));
         assert_eq!(analysis.no_line, [Missing::for_scheme(Scheme::Rar50, NoLine::RoundsRefused { power: 25 })]);
@@ -531,7 +531,7 @@ mod tests {
         record[1] = 3;
         let bytes = rar5_of(vec![rar5::Entry { name: b"new.txt", unpacked: 9, records: vec![record], data: &[0x5A; 16], ..rar5::Entry::default() }.block()]);
         let Analysed { analysis, lines } = analysed(bytes, Lines::All);
-        assert!(lines.is_empty());
+        assert!(lines.is_empty(), "{lines:?}");
         let entry = &analysis.entry_list[0];
         let protection = entry.protection.as_ref().unwrap();
         assert_eq!((entry.state, protection.scheme, protection.parameters.identifier), (State::Encrypted, Scheme::RarUnknown, Some(3)));
@@ -542,7 +542,7 @@ mod tests {
 
         // the headers
         let Analysed { analysis, lines } = analysed(rar5::archive(&[rar5::crypt_header(2, 0, 15), vec![0x77; 64]]), Lines::Best);
-        assert!(lines.is_empty());
+        assert!(lines.is_empty(), "{lines:?}");
         assert_eq!((analysis.headers, analysis.entries, analysis.generation), (Headers::Encrypted, Entries::Hidden, Generation::Rar5));
         assert_eq!((analysis.schemes[0].scheme, analysis.schemes[0].parameters.identifier), (Scheme::RarUnknown, Some(2)));
         assert_eq!(analysis.no_line, [Missing::for_scheme(Scheme::RarUnknown, NoLine::UnknownScheme)]);
@@ -560,7 +560,7 @@ mod tests {
         let mut header = vec![4, 0];
         header.extend_from_slice(&rar5::crypt_fields(0, 0, 15, false)[..10]);
         let Analysed { analysis, lines } = analysed(rar5::archive(&[rar5::block(&header), vec![0x77; 64]]), Lines::Best);
-        assert!(lines.is_empty());
+        assert!(lines.is_empty(), "{lines:?}");
         assert_eq!((analysis.headers, analysis.schemes[0].scheme), (Headers::Encrypted, Scheme::Rar50));
         assert_eq!(analysis.no_line, [Missing::for_scheme(Scheme::Rar50, NoLine::Unreadable)]);
 
@@ -603,7 +603,7 @@ mod tests {
         let Analysed { analysis, lines } = analysed(rar5_of(vec![zeroed().block(), damaged().block(), good.block()]), Lines::Best);
         assert_eq!((lines.len(), lines[0].entry, lines[0].proves), (1, Some(2), Proves::Exact));
         assert!(lines[0].text.starts_with("$rar$50$*0*") && lines[0].text.ends_with("*aaaaaaaaaaaaaaaa*0*****$/rar$"), "{}", lines[0].text);
-        assert!(analysis.no_line.is_empty());
+        assert!(analysis.no_line.is_empty(), "{:?}", analysis.no_line);
         // what a password can be tested against is said for each entry as it is
         let checks: Vec<usize> = analysis.entry_list.iter().map(|entry| entry.protection.as_ref().unwrap().parameters.check.len()).collect();
         assert_eq!(checks, [1, 1, 2]);
@@ -655,7 +655,7 @@ mod tests {
         let from = &analysis.entry_list[lines[0].entry.unwrap()];
         assert_eq!((from.kind, lines[0].proves), (EntryKind::File, Proves::Exact));
         assert!(lines[0].text.starts_with("$rar$50$*0*"));
-        assert!(analysis.no_line.is_empty());
+        assert!(analysis.no_line.is_empty(), "{:?}", analysis.no_line);
         assert!(analysis.entry_list.iter().any(|entry| entry.kind == EntryKind::Service && entry.state == State::Encrypted));
     }
 
@@ -667,7 +667,7 @@ mod tests {
         let Analysed { analysis, lines } = analysed(bytes.clone(), Lines::Best);
         // one line for each scheme: of the two under RAR 3 the stored one
         assert_eq!(lines.iter().map(|line| (line.tag, line.entry)).collect::<Vec<_>>(), [(Tag::Rar15, Some(3)), (Tag::Rar20, Some(1)), (Tag::Rar30, Some(2))]);
-        assert!(analysis.no_line.is_empty());
+        assert!(analysis.no_line.is_empty(), "{:?}", analysis.no_line);
         assert!(analysis.mixed);
         assert_eq!(codes(&analysis), ["mixed-schemes"]);
         // the two entries under RAR 3 share their salt, and so their key
@@ -684,7 +684,7 @@ mod tests {
 
         let Analysed { analysis, lines } = analysed(rar4::archive(&[rar4::main(0), tiny.clone(), large, rar4::end()]), Lines::Best);
         assert_eq!((lines.len(), lines[0].entry, lines[0].proves), (1, Some(1), Proves::Exact));
-        assert!(analysis.findings.is_empty());
+        assert!(analysis.findings.is_empty(), "{:?}", analysis.findings);
 
         // when it is all there is, the line is written and said to be weak
         let Analysed { analysis, lines } = analysed(rar4::archive(&[rar4::main(0), tiny, rar4::end()]), Lines::Best);
@@ -739,7 +739,7 @@ mod tests {
     fn a_header_that_fails_its_checksum_is_read_and_said_to_be_damaged() {
         let sealed = rar4::file(rar4::FILE, rar4::PASSWORD | rar4::SALT, &salted(0x30, 32, 20), &[0x5A; 32]);
         let whole = rar4::archive(&[rar4::main(0), sealed, rar4::end()]);
-        assert!(analysed(whole.clone(), Lines::Best).analysis.findings.is_empty());
+        assert!(analysed(whole.clone(), Lines::Best).analysis.findings.is_empty(), "{:?}", analysed(whole.clone(), Lines::Best).analysis.findings);
         let first_file = 7 + 13;
 
         // one bit of the flags of the file header: the entry is read as it stands
@@ -772,7 +772,7 @@ mod tests {
     #[test]
     fn the_headers_of_rar_5_are_held_to_the_same() {
         let whole = rar5_of(vec![rar5_file(b"a.txt", 1, 15, 20, &[0x5A; 32]).block()]);
-        assert!(analysed(whole.clone(), Lines::Best).analysis.findings.is_empty());
+        assert!(analysed(whole.clone(), Lines::Best).analysis.findings.is_empty(), "{:?}", analysed(whole.clone(), Lines::Best).analysis.findings);
         let first_file = 8 + rar5::main(&[0]).len();
 
         let mut flipped = whole.clone();
@@ -868,7 +868,7 @@ mod tests {
     fn an_entry_whose_data_is_not_all_there_is_damaged_and_the_archive_incomplete() {
         let bytes = rar4::archive(&[rar4::main(0), rar4::file(rar4::FILE, rar4::PASSWORD | rar4::SALT, &salted(0x30, 64, 60), &[0x5A; 10])]);
         let Analysed { analysis, lines } = analysed(bytes, Lines::Best);
-        assert!(lines.is_empty());
+        assert!(lines.is_empty(), "{lines:?}");
         assert_eq!(analysis.no_line, [Missing::for_entry(Scheme::Rar30, 0, NoLine::DataOutsideFile)]);
         assert_eq!(analysis.no_line[0].reason(), Reason::Damaged);
         assert_eq!((analysis.volume, analysis.entry_list[0].state), (Some(Volume::Incomplete), State::Encrypted));
@@ -900,12 +900,12 @@ mod tests {
     #[test]
     fn an_entry_that_continues_in_another_volume_has_no_line() {
         let Analysed { analysis, lines } = fixture("unknown-pw/edge_rars_split-encrypted.rar", Lines::Best);
-        assert!(lines.is_empty());
+        assert!(lines.is_empty(), "{lines:?}");
         assert!(analysis.no_line.iter().all(|missing| missing.reason() == Reason::Split && missing.entry.is_some()), "{:?}", analysis.no_line);
-        assert!(!analysis.no_line.is_empty());
+        assert!(!analysis.no_line.is_empty(), "{:?}", analysis.no_line);
         assert_eq!(analysis.volume, Some(Volume::First));
         let split = analysis.findings.iter().find(|finding| finding.code() == "split-entry").unwrap();
-        assert!(!split.entries.is_empty());
+        assert!(!split.entries.is_empty(), "{:?}", split.entries);
         assert!(split.entries.iter().all(|&index| analysis.entry_list[index].split != Some(Split::No)));
     }
 
@@ -924,7 +924,7 @@ mod tests {
         let part = rar5::Entry { flags: rar5::SPLIT_BEFORE, ..rar5_file(b"big.bin", 0, 15, 900_000, &[0x5A; 64]) };
         let bytes = rar5::archive(&[rar5::main(&[3, 2]), part.block(), rar5::end()]);
         let Analysed { analysis, lines } = analysed(bytes, Lines::Best);
-        assert!(lines.is_empty());
+        assert!(lines.is_empty(), "{lines:?}");
         assert_eq!(analysis.no_line, [Missing::for_entry(Scheme::Rar50, 0, NoLine::Split)]);
         assert_eq!(analysis.entry_list[0].split, Some(Split::Before));
 
@@ -941,7 +941,7 @@ mod tests {
     #[test]
     fn rar_1_3_has_no_line_and_says_that_an_attack_applies() {
         let Analysed { analysis, lines } = fixture("rar-13/rar14-password-stored.rar", Lines::All);
-        assert!(lines.is_empty());
+        assert!(lines.is_empty(), "{lines:?}");
         assert_eq!((analysis.generation, analysis.volume), (Generation::Rar1, Some(Volume::Single)));
         assert_eq!(analysis.no_line, [Missing::for_scheme(Scheme::Rar13, NoLine::KeySearch)], "an archive the key search reads");
         assert_eq!(analysis.no_line[0].reason(), Reason::NoMode);
@@ -988,7 +988,7 @@ mod tests {
         let kinds: Vec<(EntryKind, State)> = analysis.entry_list.iter().map(|entry| (entry.kind, entry.state)).collect();
         assert_eq!(kinds, [(EntryKind::Service, State::Plain), (EntryKind::File, State::Encrypted)]);
         assert_eq!((analysis.coverage, lines[0].entry), (Coverage::All, Some(1)));
-        assert!(analysis.findings.is_empty());
+        assert!(analysis.findings.is_empty(), "{:?}", analysis.findings);
     }
 
     #[test]

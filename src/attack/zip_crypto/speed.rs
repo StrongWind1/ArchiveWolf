@@ -216,6 +216,6 @@ mod tests {
         let kept = Kept { processor: processor(), kernel: "scalar".to_owned(), threads: 3, rate: 1234.5 };
         let text = serde_json::to_string(&kept).unwrap();
         assert_eq!(serde_json::from_str::<Kept>(&text).unwrap(), kept);
-        assert!(!processor().is_empty());
+        assert!(!processor().is_empty(), "{:?}", processor());
     }
 }

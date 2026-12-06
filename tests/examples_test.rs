@@ -12,8 +12,6 @@
 //! `> FILE` is run without the redirection, and its block shows standard error alone, since
 //! that is what a terminal shows of it.
 
-#![expect(unused_crate_dependencies, reason = "integration test")]
-
 #[cfg(test)]
 mod tests {
     use assert_cmd::Command;

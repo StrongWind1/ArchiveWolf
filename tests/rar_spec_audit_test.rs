@@ -4,7 +4,6 @@
 //! Each test corresponds to a section of the spec and produces
 //! observable evidence that the claim holds — not a self-asserted
 //! MATCH verdict but a runtime check.
-#![expect(unused_crate_dependencies, reason = "test binary uses only assert_cmd")]
 
 use assert_cmd::Command;
 
@@ -276,7 +275,6 @@ fn unrar_crypt_method_coverage() {
 // Helpers
 // =========================================================================
 
-#[expect(clippy::unwrap_used, reason = "test helper: cargo_bin and output always succeed")]
 fn run_hashcat(path: &str) -> String {
     let output = Command::cargo_bin("archivewolf").unwrap().args(["hash", path]).output().unwrap();
     String::from_utf8_lossy(&output.stdout).to_string()
@@ -285,17 +283,15 @@ fn run_hashcat(path: &str) -> String {
 /// What the analysis says of the encryption of an archive: whether anything in it is encrypted,
 /// whether its headers are, and whether RAR 1.3 is the only scheme in it. An archive that does
 /// not parse has no analysis and counts as not encrypted.
-#[expect(clippy::unwrap_used, reason = "test helper: cargo_bin and output always succeed")]
 fn encryption(path: &str) -> (bool, bool, bool) {
     let output = Command::cargo_bin("archivewolf").unwrap().args(["info", "--json", path]).output().unwrap();
     let Ok(report) = serde_json::from_slice::<serde_json::Value>(&output.stdout) else { return (false, false, false) };
     let headers = report.pointer("/headers").and_then(serde_json::Value::as_str) == Some("encrypted");
     let entries = report.pointer("/entries/encrypted").and_then(serde_json::Value::as_u64).is_some_and(|count| count > 0);
-    let schemes: Vec<&str> = report.pointer("/schemes").and_then(serde_json::Value::as_array).map(|rows| rows.iter().filter_map(|row| row.pointer("/scheme").and_then(serde_json::Value::as_str)).collect()).unwrap_or_default();
+    let schemes: Vec<&str> = report.pointer("/schemes").and_then(serde_json::Value::as_array).map_or_default(|rows| rows.iter().filter_map(|row| row.pointer("/scheme").and_then(serde_json::Value::as_str)).collect());
     (entries || headers, headers, !schemes.is_empty() && schemes.iter().all(|scheme| *scheme == "rar-13"))
 }
 
-#[expect(clippy::panic, reason = "test helper: intentional panic on missing hash")]
 fn extract_hash<'a>(output: &'a str, prefix: &str) -> &'a str {
     output.lines().find(|l| l.starts_with(prefix)).unwrap_or_else(|| panic!("no {prefix} hash found in output:\n{output}")).trim()
 }

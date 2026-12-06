@@ -4,7 +4,7 @@
 # so one build checks both and CI has no separate MSRV job. When this pin
 # moves ahead of `rust-version`, that job comes back: the comment at the top
 # of the jobs in .github/workflows/ci.yml says the same.
-channel = "1.95.0"
+channel = "1.100.1"
 # Use the `default` profile so we don't pull miri / rustc-codegen-cranelift
 # which are not always published alongside every stable point release and
 # which we don't need for this project.

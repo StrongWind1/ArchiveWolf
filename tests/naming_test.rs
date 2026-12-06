@@ -9,8 +9,6 @@
 //! file also fails when a table and the code differ, so a name cannot change in one place
 //! only. Without it those tests hold nothing and pass.
 
-#![expect(unused_crate_dependencies, reason = "integration test")]
-
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeSet;

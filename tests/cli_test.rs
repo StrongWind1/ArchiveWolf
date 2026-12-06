@@ -1,4 +1,3 @@
-#![expect(unused_crate_dependencies, reason = "integration test")]
 #![expect(missing_docs, reason = "test module")]
 #![expect(unused_results, reason = "assert_cmd assertions are self-verifying")]
 use assert_cmd::Command;

@@ -116,7 +116,7 @@ mod tests {
                 let inside: Vec<&Listed> = files.iter().filter(|file| file.block == Some(number)).collect();
                 // The files of the folder are the files of the block, in their order. An empty
                 // file that 7-Zip lists between them holds nothing of the folder and may be left out.
-                let names: Vec<String> = folder["files"].as_array().map(|names| names.iter().map(|name| name.as_str().unwrap().replace('\\', "/")).collect()).unwrap_or_default();
+                let names: Vec<String> = folder["files"].as_array().map_or_default(|names| names.iter().map(|name| name.as_str().unwrap().replace('\\', "/")).collect());
                 let mut ours = names.iter().peekable();
                 for file in &inside {
                     if ours.peek().is_some_and(|ours| **ours == file.path.replace('\\', "/")) {

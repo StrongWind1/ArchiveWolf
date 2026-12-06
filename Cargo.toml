@@ -2,14 +2,13 @@
 name = "archivewolf"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.95"
+rust-version = "1.100"
 # The RAR code that follows the UnRAR source is under LICENSE-UNRAR.txt. The packers of
 # `attack zip-crypto` are a port of the Deflate of zlib, under the zlib licence that their
 # files carry, and of the Deflate of Info-ZIP zip, under LICENSE-INFOZIP.txt. The rest is
 # under LICENSE. The key search, a port of bkcrack-rs, is in a crate of its own.
 license = "Apache-2.0 AND UnRAR AND Zlib AND Info-ZIP"
 repository = "https://github.com/StrongWind1/ArchiveWolf"
-homepage = "https://github.com/StrongWind1/ArchiveWolf"
 # Also the first line of `archivewolf --help`: the command line takes its `about` from here.
 description = "Analyser and hashcat hash converter for encrypted ZIP, RAR and 7-Zip archives"
 keywords = ["encryption", "zip", "rar", "7zip", "hashcat"]
@@ -91,8 +90,6 @@ binary_asm_labels = "deny"
 bindings_with_variant_name = "deny"
 conflicting_repr_hints = "forbid"
 dangerous_implicit_autorefs = "deny"
-dependency_on_unit_never_type_fallback = "deny"
-elided_lifetimes_in_associated_constant = "deny"
 enum_intrinsics_non_enums = "deny"
 explicit_builtin_cfgs_in_flags = "deny"
 ill_formed_attribute_input = "deny"

@@ -6,7 +6,6 @@
 //!
 //! Tests also cover each fix from the rar2john/rar2hashcat/unrar audit.
 #![expect(unused_results, reason = "assert_cmd Assert chains are consumed by the assertion itself")]
-#![expect(unused_crate_dependencies, reason = "test binary only uses assert_cmd and predicates")]
 
 use assert_cmd::Command;
 use predicates::prelude::*;
@@ -24,7 +23,7 @@ fn encryption(path: &str) -> (bool, bool, bool) {
     let Some(report) = analysis(path) else { return (false, false, false) };
     let headers = report.pointer("/headers").and_then(serde_json::Value::as_str) == Some("encrypted");
     let entries = report.pointer("/entries/encrypted").and_then(serde_json::Value::as_u64).is_some_and(|count| count > 0);
-    let schemes: Vec<&str> = report.pointer("/schemes").and_then(serde_json::Value::as_array).map(|rows| rows.iter().filter_map(|row| row.pointer("/scheme").and_then(serde_json::Value::as_str)).collect()).unwrap_or_default();
+    let schemes: Vec<&str> = report.pointer("/schemes").and_then(serde_json::Value::as_array).map_or_default(|rows| rows.iter().filter_map(|row| row.pointer("/scheme").and_then(serde_json::Value::as_str)).collect());
     (entries || headers, headers, !schemes.is_empty() && schemes.iter().all(|scheme| *scheme == "rar-13"))
 }
 
@@ -541,7 +540,7 @@ fn rar5_without_pswcheck_emits_type1_for_every_checktype() {
 /// The `$rar$` lines `hash` writes for a fixture. None when the binary could not be run.
 fn hashes(fixture: &str) -> Vec<String> {
     let out = std::process::Command::new(env!("CARGO_BIN_EXE_archivewolf")).args(["hash", &format!("tests/fixtures/{fixture}")]).output();
-    out.map(|out| String::from_utf8_lossy(&out.stdout).lines().filter(|l| l.starts_with("$rar$")).map(str::to_owned).collect()).unwrap_or_default()
+    out.map_or_default(|out| String::from_utf8_lossy(&out.stdout).lines().filter(|l| l.starts_with("$rar$")).map(str::to_owned).collect())
 }
 
 #[test]

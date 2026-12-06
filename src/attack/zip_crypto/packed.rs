@@ -217,7 +217,8 @@ mod tests {
         // a file of a method without a packer says so and gives nothing
         let bzip2 = Pool::read(&[PathBuf::from("tests/fixtures/zip-crypto/gen_infozip_bzip2.zip")], &|_| None).unwrap();
         let mut notes = Vec::new();
-        assert!(super::claims(&bzip2, &[PackedMatch { target: 0, path }], &mut notes).is_empty());
+        let claimed = super::claims(&bzip2, &[PackedMatch { target: 0, path }], &mut notes);
+        assert!(claimed.is_empty(), "{claimed:?}");
         assert!(notes[0].contains("a method the tool has no packer for"), "{notes:?}");
     }
 }

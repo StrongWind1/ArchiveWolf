@@ -1,4 +1,3 @@
-#![expect(unused_crate_dependencies, reason = "integration test")]
 //! Differential tests and spec compliance verification.
 //!
 //! Checks the 7z hash lines field by field against real 7z fixtures.
@@ -7,7 +6,6 @@
 // 7z hash lines: $7z$*power*salt*crc32*crc_len*join*N*stream...$/7z$
 // ---------------------------------------------------------------------------
 
-#[expect(clippy::unwrap_used, reason = "test helper: the binary is built by cargo and always starts")]
 fn sevenz_run(args: &[&str]) -> String {
     let output = std::process::Command::new(env!("CARGO_BIN_EXE_archivewolf")).args(args).output().unwrap();
     String::from_utf8_lossy(&output.stdout).into_owned() + &String::from_utf8_lossy(&output.stderr)
@@ -124,10 +122,10 @@ fn sevenz_salt_goes_into_the_line() {
 #[test]
 fn sevenz_what_has_no_line_says_why() {
     // not encrypted at all: a 7zAES coder in front of nothing
-    assert!(sevenz_lines("7z_empty_pw.7z", false).is_empty());
+    assert!(sevenz_lines("7z_empty_pw.7z", false).is_empty(), "{:?}", sevenz_lines("7z_empty_pw.7z", false));
 
     // the key is the password itself, which hashcat does not test
-    assert!(sevenz_lines("rawkey.7z", false).is_empty());
+    assert!(sevenz_lines("rawkey.7z", false).is_empty(), "{:?}", sevenz_lines("rawkey.7z", false));
     let rawkey = sevenz_run(&["info", "tests/fixtures/7z-aes/rawkey.7z"]);
     assert!(rawkey.contains("  no line   folder 0 (test.txt): no-mode: its key is the password itself, with no key derivation"), "{rawkey}");
     assert!(sevenz_run(&["info", "tests/fixtures/7z-aes/7z_empty_pw.7z"]).contains("  no line   folder 0: no-data: it is empty"));

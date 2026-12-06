@@ -230,7 +230,7 @@ mod tests {
     fn an_encrypted_header_hides_the_folders() {
         let Analysed { analysis, lines } = analysed("7z-aes/7z_hdr_lzma2.7z", Lines::Best);
         assert_eq!((analysis.headers, analysis.entries, analysis.coverage), (Headers::Encrypted, Entries::Hidden, Coverage::Unknown));
-        assert!(analysis.entry_list.is_empty());
+        assert!(analysis.entry_list.is_empty(), "{:?}", analysis.entry_list);
         assert_eq!(analysis.schemes.len(), 1);
         assert_eq!((analysis.schemes[0].scheme, analysis.schemes[0].parameters.key_bits), (Scheme::SevenZAes, Some(256)));
         assert_eq!(analysis.schemes[0].parameters.kdf, Some(Kdf { name: KdfName::Sha256, rounds: Some(1 << 19) }));
@@ -241,7 +241,7 @@ mod tests {
     #[test]
     fn a_key_that_is_the_password_has_no_derivation_and_no_line() {
         let Analysed { analysis, lines } = analysed("7z-aes/rawkey.7z", Lines::Best);
-        assert!(lines.is_empty());
+        assert!(lines.is_empty(), "{lines:?}");
         assert_eq!(analysis.no_line, [Missing::for_entry(Scheme::SevenZAes, 0, NoLine::KeyIsPassword)]);
         assert_eq!(analysis.no_line[0].reason(), Reason::NoMode);
         let protection = analysis.entry_list[0].protection.as_ref().unwrap();
@@ -266,7 +266,7 @@ mod tests {
     fn more_rounds_than_7_zip_accepts_are_unsupported_parameters() {
         for power in [25, 30, 62] {
             let Analysed { analysis, lines } = analyse(&Source::from_bytes(with_power(power)), Lines::Best).unwrap();
-            assert!(lines.is_empty());
+            assert!(lines.is_empty(), "{lines:?}");
             assert_eq!(analysis.no_line, [Missing::for_entry(Scheme::SevenZAes, 0, NoLine::TooManyRounds { power })]);
             assert_eq!(analysis.no_line[0].reason(), Reason::UnsupportedParameters);
             assert_eq!(analysis.entry_list[0].protection.as_ref().unwrap().parameters.kdf, Some(Kdf { name: KdfName::Sha256, rounds: Some(1 << power) }));
@@ -290,7 +290,7 @@ mod tests {
             assert_eq!(analysis.no_line[0].reason(), Reason::NotExpressible, "{fixture}");
         }
         let Analysed { analysis, lines } = analysed("7z-aes/7z_empty_pw.7z", Lines::All);
-        assert!(lines.is_empty());
+        assert!(lines.is_empty(), "{lines:?}");
         assert_eq!(analysis.no_line, [Missing::for_entry(Scheme::SevenZAes, 0, NoLine::Empty)]);
         assert_eq!(analysis.no_line[0].reason(), Reason::NoData);
     }
@@ -311,7 +311,7 @@ mod tests {
         let Analysed { analysis, lines } = analysed("unencrypted/plain.7z", Lines::All);
         assert!(lines.is_empty() && analysis.no_line.is_empty() && analysis.schemes.is_empty());
         assert_eq!(analysis.coverage, Coverage::None);
-        assert!(!analysis.entry_list.is_empty());
+        assert!(!analysis.entry_list.is_empty(), "{:?}", analysis.entry_list);
         assert!(analysis.entry_list.iter().all(|entry| entry.state == State::Plain && entry.protection.is_none() && entry.kind == EntryKind::Folder));
     }
 
@@ -443,7 +443,7 @@ mod tests {
         let Analysed { analysis, lines } = analyse(&Source::from_bytes(craft::archive(&header, &[0; 32])), Lines::Best).unwrap();
         assert_eq!((analysis.headers, analysis.entries, analysis.coverage), (Headers::Encrypted, Entries::Hidden, Coverage::Unknown));
         assert_eq!((analysis.schemes[0].scheme, analysis.schemes[0].parameters.identifier), (Scheme::SevenZUnknown, Some(0x06F1_0303)));
-        assert!(lines.is_empty());
+        assert!(lines.is_empty(), "{lines:?}");
         assert_eq!(analysis.no_line, [Missing::for_scheme(Scheme::SevenZUnknown, NoLine::UnknownScheme)]);
     }
 
@@ -571,7 +571,7 @@ mod tests {
         assert_eq!(analysis.entry_list.len(), 1);
         assert_eq!(analysis.entry_list[0].files, ["first.txt", "second.txt"]);
         assert_eq!((analysis.entry_list[0].size, analysis.coverage), (Some(248), Coverage::All));
-        assert!(analysis.findings.is_empty());
+        assert!(analysis.findings.is_empty(), "{:?}", analysis.findings);
 
         // an archive of nothing but empty files has no folder at all
         let empty = analysed("unencrypted/two_empty_file.7z", Lines::Best).analysis;

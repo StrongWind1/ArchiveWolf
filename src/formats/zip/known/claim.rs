@@ -569,7 +569,7 @@ mod tests {
     #[test]
     fn a_byte_with_alternatives_is_taken_into_the_run_when_that_is_cheaper() {
         // two stretches of six with a byte of two alternatives between them: thirteen in two searches
-        let joined = form(&[(0, Cells::Bytes(b"GIF8".to_vec())), (4, Cells::Sets(vec![ByteSet::from_values([b'7', b'9'])])), (5, Cells::Bytes(b"a\x10\x00\x10\x00\xf7\x00\x00".to_vec()))]);
+        let joined = form(&[(0, Cells::Bytes(b"GIF8".to_vec())), (4, Cells::Sets(vec![ByteSet::from_values(*b"79")])), (5, Cells::Bytes(b"a\x10\x00\x10\x00\xf7\x00\x00".to_vec()))]);
         assert_eq!(joined.best_run(false), Some(Run { at: 0, len: 13, searches: 2, holes: 0 }));
         // a long stretch is not made longer through a class: 98 searches cost more than they save
         let long = form(&[(0, Cells::Bytes(vec![7; 12])), (12, Cells::Fill(ByteSet::text(), 50))]);

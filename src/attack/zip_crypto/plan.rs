@@ -404,7 +404,7 @@ mod tests {
     fn the_runs_of_an_attempt_are_every_choice_of_its_alternatives_in_a_fixed_order() {
         let pool = pool(&["bkcrack-src_secrets.zip"]);
         let mut form = Form::bytes(0, b"GIF8");
-        assert!(form.add(4, Cells::Sets(vec![ByteSet::from_values([b'7', b'9'])])) && form.add(5, Cells::Bytes(b"a_and_more".to_vec())));
+        assert!(form.add(4, Cells::Sets(vec![ByteSet::from_values(*b"79")])) && form.add(5, Cells::Bytes(b"a_and_more".to_vec())));
         let claim = Claim::new(Origin::User, Certainty::Guess, "two ways", form);
         let plan = build(&pool, &[(1, claim)], Vec::new(), &Limits { entries: Some(HashSet::from([1])), only: vec![Path::Run], ..Limits::default() }, 10_000.0, 16);
         let attempt = plan.attempts.iter().find(|attempt| attempt.origin == Origin::User).unwrap();

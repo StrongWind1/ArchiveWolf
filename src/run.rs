@@ -500,7 +500,7 @@ mod tests {
         let mut written = Vec::new();
         assert_eq!(run_info_to(&missing, InfoRequest::default(), &mut written), counted(0, 1));
         assert_eq!(run_hash_to(&missing, HashRequest::default(), &mut written), counted(0, 1));
-        assert!(written.is_empty());
+        assert!(written.is_empty(), "{written:?}");
     }
 
     /// Standard output as a reader leaves it who has had enough: it takes so many lines and

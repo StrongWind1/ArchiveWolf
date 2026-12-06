@@ -1,4 +1,3 @@
-#![expect(unused_crate_dependencies, reason = "integration test")]
 #![expect(unused_results, reason = "assert_cmd assertions are self-verifying")]
 //! Verification tests against real archives created with local tools.
 //!

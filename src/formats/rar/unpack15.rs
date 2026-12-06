@@ -578,7 +578,7 @@ mod tests {
     fn zero_target_consumes_nothing() {
         let mut d = Unpack15::new();
         assert_eq!(d.decode(&[], 0, false), Ok(Decoded { consumed: 0 }));
-        assert!(d.member().is_empty());
+        assert!(d.member().is_empty(), "{:?}", d.member());
     }
 
     #[test]
@@ -620,7 +620,7 @@ mod tests {
             }
             pos += hsize + pack;
         }
-        assert!(!decoder.member().is_empty());
+        assert!(!decoder.member().is_empty(), "{:?}", decoder.member());
         assert_eq!(decoder.decode(&[0x55; 64], usize::MAX, true), Err(Invalid));
     }
 

@@ -4,8 +4,6 @@
 //! two for WinZip AES. A wrong password passes the first once in 256 tries, so a line is built to
 //! test the data wherever hashcat can, and says so where it cannot. These tests hold that line,
 //! for every way an entry can be encrypted and packed.
-#![expect(unused_crate_dependencies, reason = "integration test")]
-#![expect(clippy::unwrap_used, reason = "test helpers: panic on bad fixture data is intentional")]
 
 use assert_cmd::Command;
 

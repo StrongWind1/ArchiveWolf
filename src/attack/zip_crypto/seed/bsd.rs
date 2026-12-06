@@ -148,7 +148,7 @@ mod tests {
         let piece = u64::from(seed) / PIECE;
         let near: Vec<u32> = (piece * PIECE..(piece + 1) * PIECE).filter_map(|seed| u32::try_from(seed).ok()).filter(|seed| fits::<Rand>(*seed, &first)).collect();
         assert_eq!(near, [seed]);
-        assert!(seeds::<Rand>(&[], Control { stop: &AtomicBool::new(false), done: &AtomicU64::new(0), threads: 1 }).is_empty());
+        assert!(seeds::<Rand>(&[], Control { stop: &AtomicBool::new(false), done: &AtomicU64::new(0), threads: 1 }).is_empty(), "{:?}", seeds::<Rand>(&[], Control { stop: &AtomicBool::new(false), done: &AtomicU64::new(0), threads: 1 }));
     }
 
     #[test]

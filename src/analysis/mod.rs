@@ -1017,7 +1017,7 @@ mod tests {
         assert_eq!(by_code("weak-scheme").found, Found::WeakScheme(Scheme::Rar13));
         assert_eq!(by_code("unknown-scheme"), &Finding::new(Found::UnknownScheme { identifier: Some(1) }, vec![3]));
         assert_eq!(by_code("split-entry").entries, [0], "an entry that is open is not a split encrypted entry");
-        assert!(by_code("incomplete").entries.is_empty());
+        assert!(by_code("incomplete").entries.is_empty(), "{:?}", by_code("incomplete").entries);
     }
 
     #[test]

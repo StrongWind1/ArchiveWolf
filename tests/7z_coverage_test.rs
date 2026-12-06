@@ -166,7 +166,7 @@ mod tests {
         assert_eq!((analysis["entry_list"][0]["state"].as_str(), analysis["entry_list"][0]["line"]["reason"].as_str()), (Some("encrypted"), Some("no-mode")));
         assert_eq!(analysis["lines"], json!([]));
         assert_eq!(analysis["no_line"][0]["reason"], json!("no-mode"));
-        assert!(codes(&analysis).is_empty());
+        assert!(codes(&analysis).is_empty(), "{:?}", codes(&analysis));
     }
 
     /// Row 4: 25 to 62 are round counts 7-Zip itself refuses.
@@ -192,7 +192,7 @@ mod tests {
         // the same layout built here: the cipher in front of the packer
         let (analysis, hash) = crafted(&[folder(&[(craft::AES, &key(19)), (craft::LZMA2, &[0x18])])]);
         assert_eq!(analysis["no_line"][0]["reason"], json!("not-expressible"));
-        assert!(hash.stdout.is_empty());
+        assert!(hash.stdout.is_empty(), "{:?}", hash.stdout);
     }
 
     /// Row 6: any other coder in the cipher range of 7-Zip's method table is encrypted under a

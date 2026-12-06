@@ -6,8 +6,6 @@
 //! few thousand candidates. The long searches, where a signature or eight bytes are all there
 //! is, are in `make test-zip-crypto`.
 
-#![expect(unused_crate_dependencies, reason = "integration test")]
-
 #[cfg(test)]
 mod tests {
     use std::path::Path;
@@ -181,7 +179,7 @@ mod tests {
         let output = attack(&[SECRETS, "--bytes", &wrong, "--budget", "15s"]);
         let said = String::from_utf8_lossy(&output.stderr);
         assert_eq!(output.status.code(), Some(3), "{said}");
-        assert!(output.stdout.is_empty());
+        assert!(output.stdout.is_empty(), "{:?}", output.stdout);
         assert!(said.contains("no keys. All ") && said.contains("The claim was a guess, and the guess was wrong."), "{said}");
         // the attempts on the signature of the file take longer than the budget: they are named and not started
         assert!(said.contains("not started. It takes about ") && said.contains("--budget "), "{said}");
@@ -199,7 +197,7 @@ mod tests {
         let output = attack_windows(&[SECRETS, "--known", dir.path().to_str().unwrap()]);
         let said = String::from_utf8_lossy(&output.stderr);
         assert_eq!(output.status.code(), Some(3), "{said}");
-        assert!(output.stdout.is_empty());
+        assert!(output.stdout.is_empty(), "{:?}", output.stdout);
         assert_eq!(said.matches("spiral.svg: no keys. All ").count(), 2, "{said}");
         assert!(said.contains("window of the similar file "), "{said}");
         // the attempts on the signature of the file take longer than the budget: they are named and not started
@@ -297,7 +295,7 @@ mod tests {
         let output = attack(&[SECRETS, "--plan"]);
         let said = String::from_utf8_lossy(&output.stderr);
         assert_eq!(output.status.code(), Some(0), "{said}");
-        assert!(output.stdout.is_empty());
+        assert!(output.stdout.is_empty(), "{:?}", output.stdout);
         for part in [
             "what is known",
             "1 check byte",
@@ -420,7 +418,7 @@ mod tests {
         let rest = attack_kept(&on);
         let said = String::from_utf8_lossy(&rest.stderr);
         assert_eq!(rest.status.code(), Some(3), "{said}");
-        assert!(rest.stdout.is_empty());
+        assert!(rest.stdout.is_empty(), "{:?}", rest.stdout);
         assert!(said.contains("going on from candidate 6,001 of 16,634") && said.contains("spiral.svg: no keys. All 10,634 candidates tried"), "{said}");
         let ended = kept();
         assert_eq!((&ended["ended"], &ended["running"], &ended["proved"]), (&serde_json::json!([attempt]), &Value::Null, &Value::Null));
@@ -451,7 +449,7 @@ mod tests {
             let output = attack_kept(args);
             let said = String::from_utf8_lossy(&output.stderr);
             assert_eq!(output.status.code(), Some(1), "{said}");
-            assert!(output.stdout.is_empty());
+            assert!(output.stdout.is_empty(), "{:?}", output.stdout);
             assert!(said.contains(why) && !said.contains("the plan"), "no {why:?} in:\n{said}");
         };
 

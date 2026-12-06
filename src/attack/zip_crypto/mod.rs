@@ -400,7 +400,7 @@ impl Run<'_> {
         let started = Instant::now();
         // what a run before left of this attempt: the keys it found, and where it stood
         let point = name.zip(self.state.as_ref()).and_then(|(name, state)| state.point(name));
-        let mut unproved = name.zip(self.state.as_ref()).map(|(name, state)| state.left_by(name)).unwrap_or_default();
+        let mut unproved = name.zip(self.state.as_ref()).map_or_default(|(name, state)| state.left_by(name));
         let (mut searched, mut fitting, mut runs) = (0_u64, 0_u64, 0_u64);
         for (index, run) in (0_u64..).zip(attempt.runs()) {
             if self.stop.load(Ordering::Relaxed) {

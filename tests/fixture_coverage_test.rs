@@ -1,7 +1,4 @@
-#![expect(unused_crate_dependencies, reason = "integration test")]
 #![expect(missing_docs, reason = "test module")]
-#![expect(clippy::expect_used, reason = "test helpers: panic on bad fixture data is intentional")]
-#![expect(clippy::unwrap_used, reason = "test helpers: panic on bad fixture data is intentional")]
 
 use std::collections::HashMap;
 use std::path::Path;

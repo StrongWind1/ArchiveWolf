@@ -7,8 +7,6 @@
 //! The search has to test 2^23 keys, so what it costs is what one test costs: the tests here
 //! hold it to the entry it chooses, to what it says before it starts and while it runs, and to
 //! its budget. Archives that no fixture has are built here, under the key of the fixtures.
-#![expect(unused_crate_dependencies, reason = "integration test")]
-#![expect(clippy::unwrap_used, reason = "test helpers: panic on bad fixture data is intentional")]
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -441,7 +439,7 @@ fn a_budget_that_runs_out_ends_the_search_exits_3_and_writes_nothing() {
         assert!(line.contains(" of 8388608 keys tested ("), "{line}");
     }
     assert!(line.ends_with(MORE_TIME), "{line}");
-    assert!(!named_budget(line).is_empty());
+    assert!(!named_budget(line).is_empty(), "{:?}", named_budget(line));
 }
 
 #[test]

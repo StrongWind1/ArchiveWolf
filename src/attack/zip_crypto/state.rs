@@ -398,7 +398,7 @@ mod tests {
         assert_eq!(state.point("b"), Some((3, 64)));
         // the entry keys were proved on is not kept: they were not proved
         assert_eq!(state.left_by("a"), [Found { proved_on: None, ..left }]);
-        assert!(state.left_by("b").is_empty());
+        assert!(state.left_by("b").is_empty(), "{:?}", state.left_by("b"));
         // the attempt that was running ends: nothing is running
         state.ended("b").unwrap();
         assert_eq!(state.point("b"), None);

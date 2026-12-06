@@ -1161,7 +1161,7 @@ mod tests {
         // in an archive that is not solid it stands by itself
         let data = archive(false, &[cut, whole.clone(), small.clone()]);
         assert_eq!(plan_of(&data).steps, [Step::Skip, Step::Test { solid: false }, Step::Test { solid: false }]);
-        assert!(plan_of(&data).left_out.is_empty());
+        assert!(plan_of(&data).left_out.is_empty(), "{:?}", plan_of(&data).left_out);
 
         // a member over the limit is the same gap, and is itself left out
         let over = claims("OVER.BIN", vec![0; 100_000], 200 << 20);
@@ -1300,7 +1300,7 @@ mod tests {
         let (mut passed, mut pieces) = (Vec::new(), Vec::new());
         probes[0].group(KEY_GROUP, &mut scratch, &stopped, &mut |did| pieces.push(did), &mut passed);
         assert_eq!(pieces, [128 * 4096]);
-        assert!(passed.is_empty());
+        assert!(passed.is_empty(), "{passed:?}");
 
         // a compressed entry of 12 KB: one key is done
         let data = fixture("rar14-solid-password.rar");
@@ -1310,7 +1310,7 @@ mod tests {
         let mut pieces = Vec::new();
         probes[0].group(KEY_GROUP, &mut scratch, &stopped, &mut |did| pieces.push(did), &mut passed);
         assert_eq!(pieces, [1]);
-        assert!(passed.is_empty());
+        assert!(passed.is_empty(), "{passed:?}");
 
         // one of 83 bytes: as many keys as read a piece of packed bytes between them
         let data = fixture("rar14-password-compressed.rar");

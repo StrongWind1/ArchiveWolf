@@ -338,7 +338,7 @@ mod tests {
         let listed = fixture("rar-50/v500_p_m0.rar");
         assert_eq!((listed.generation, &listed.headers, listed.volume, listed.truncated), (RarGeneration::Rar5, &HeaderEncryption::None, Some(Volume::Single), false));
         let encrypted: Vec<&RarEntry> = listed.entries.iter().filter(|entry| entry.encryption != RarEncryption::None).collect();
-        assert!(!encrypted.is_empty());
+        assert!(!encrypted.is_empty(), "{encrypted:?}");
         for entry in encrypted {
             let RarEncryption::Rar50(crypt) = entry.encryption else { panic!("{:?}", entry.encryption) };
             assert!(crypt.lg2count == 15 && crypt.salt != [0; 16] && crypt.iv != [0; 16] && crypt.check_value.is_some());
@@ -355,7 +355,7 @@ mod tests {
         let HeaderEncryption::Rar50 { crypt, block_at } = hidden.headers else { panic!("{:?}", hidden.headers) };
         assert!(crypt.lg2count == 15 && crypt.check_value.is_some() && crypt.iv == [0; 16] && !crypt.hashmac);
         assert!(block_at > 8);
-        assert!(hidden.entries.is_empty());
+        assert!(hidden.entries.is_empty(), "{:?}", hidden.entries);
         assert_eq!(hidden.volume, None, "the header that says so is encrypted");
     }
 

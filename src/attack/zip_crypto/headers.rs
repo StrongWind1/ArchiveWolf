@@ -920,7 +920,7 @@ mod tests {
         for fixture in ["gen_ziparchive_glibc.zip", "gen_ziparchive_win.zip"] {
             assert_eq!(pool(fixture).archives[0].writer, Writer::Unknown, "{fixture}");
             assert_eq!(asked(fixture, &Limits::default()), [info_zip, clocked, dot_net], "{fixture}");
-            assert!(asked(fixture, &Limits { no_guess: true, ..Limits::default() }).is_empty());
+            assert!(asked(fixture, &Limits { no_guess: true, ..Limits::default() }).is_empty(), "{:?}", asked(fixture, &Limits { no_guess: true, ..Limits::default() }));
         }
         // zip utils: entries of one step of its clock have one header, which a generator that
         // is seeded once for a run never gives, so the question of Info-ZIP is not asked
@@ -1027,7 +1027,7 @@ mod tests {
             (Library::Windows, vec![0x1000_0000, 0x9000_0000]),
         ];
         assert_eq!(candidates(&found), [(Library::Glibc, 1_526_274_454), (Library::MacOs, 1_526_274_454), (Library::Glibc, 17), (Library::MacOs, 586_298_518), (Library::Windows, 0x1000_0000)]);
-        assert!(candidates(&[]).is_empty());
+        assert!(candidates(&[]).is_empty(), "{:?}", candidates(&[]));
 
         // a time with a process number over it, a time with the constant of minizip over it, and neither
         assert!(made_of(1_526_274_454).is_some_and(|words| words.ends_with("the number of the process that wrote it")));
@@ -1043,6 +1043,6 @@ mod tests {
         assert_eq!(order.len(), 6);
         let starts: Vec<u64> = order.iter().map(|&index| six.targets[index].start).collect();
         assert!(starts.is_sorted() && starts.first() < starts.last());
-        assert!(written(&six, 1).is_empty());
+        assert!(written(&six, 1).is_empty(), "{:?}", written(&six, 1));
     }
 }

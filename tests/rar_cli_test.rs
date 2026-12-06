@@ -174,7 +174,7 @@ mod tests {
             let run = info(name);
             assert_eq!(run.reasons(), ["over-limit"], "{name}");
             assert_eq!(run.objects()[0]["entry_list"][0]["size"].as_u64().unwrap() >> 32 << 32, size, "{name}");
-            assert!(run.objects()[0]["lines"].as_array().unwrap().is_empty());
+            assert!(run.objects()[0]["lines"].as_array().unwrap().is_empty(), "{:?}", run.objects()[0]["lines"].as_array().unwrap());
         }
 
         // RAR 1.3 has no line whatever its sizes are, and nothing is unpacked to say so
@@ -192,7 +192,7 @@ mod tests {
         assert_eq!(run.reasons(), ["unsupported-parameters", "unsupported-parameters"]);
         assert_eq!(report["schemes"][0]["kdf"]["rounds"], Value::from(1_u64 << 25));
         assert!(report["findings"].as_array().unwrap().iter().any(|finding| finding["code"] == "unsupported-parameters" && finding["entries"] == serde_json::json!([1, 3])), "{report}");
-        assert!(aw(&["hash", "--all", "tests/fixtures/regress/rar/rounds_2e25.rar"]).stdout.is_empty());
+        assert!(aw(&["hash", "--all", "tests/fixtures/regress/rar/rounds_2e25.rar"]).stdout.is_empty(), "{:?}", aw(&["hash", "--all", "tests/fixtures/regress/rar/rounds_2e25.rar"]).stdout);
     }
 
     #[test]

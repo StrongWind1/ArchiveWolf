@@ -387,7 +387,7 @@ mod tests {
         let start = start_of(&source, &entries[0]);
         assert_eq!(zip1_data(&source, &entries[0], start, DataPlan::Full).unwrap(), b"encrypted");
         assert_eq!(zip1_data(&source, &entries[0], start, DataPlan::Prefix(3)).unwrap(), b"enc");
-        assert!(zip1_data(&source, &entries[0], start, DataPlan::Nothing).unwrap().is_empty());
+        assert!(zip1_data(&source, &entries[0], start, DataPlan::Nothing).unwrap().is_empty(), "{:?}", zip1_data(&source, &entries[0], start, DataPlan::Nothing).unwrap());
         assert!(zip1_data(&source, &entries[2], start_of(&source, &entries[2]), DataPlan::Full).is_err());
     }
 
@@ -407,7 +407,7 @@ mod tests {
 
             let cut = extract_zip_winzip_data(&source, &entries[0], start, strength, 8, DataPlan::Prefix(5)).unwrap();
             assert_eq!((cut.packed, cut.data.len()), (20, 5), "the size is that of all the ciphertext");
-            assert!(extract_zip_winzip_data(&source, &entries[0], start, strength, 8, DataPlan::Nothing).unwrap().data.is_empty());
+            assert!(extract_zip_winzip_data(&source, &entries[0], start, strength, 8, DataPlan::Nothing).unwrap().data.is_empty(), "{:?}", extract_zip_winzip_data(&source, &entries[0], start, strength, 8, DataPlan::Nothing).unwrap().data);
         }
     }
 

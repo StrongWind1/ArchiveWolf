@@ -272,8 +272,8 @@ mod tests {
         // of several, the first byte
         let claims = super::claims(&entry("film.mp4", 8, 1, 300_000, 300_062), Writer::Unknown);
         assert_eq!(claims[0].forms, [Form::bytes(0, &[0x00])]);
-        assert!(super::claims(&entry("a.txt", 8, 1, 1000, 400), Writer::Unknown).is_empty());
-        assert!(super::claims(&entry("a.txt", 0, 1, 1000, 1012), Writer::Unknown).is_empty());
+        assert!(super::claims(&entry("a.txt", 8, 1, 1000, 400), Writer::Unknown).is_empty(), "{:?}", super::claims(&entry("a.txt", 8, 1, 1000, 400), Writer::Unknown));
+        assert!(super::claims(&entry("a.txt", 0, 1, 1000, 1012), Writer::Unknown).is_empty(), "{:?}", super::claims(&entry("a.txt", 0, 1, 1000, 1012), Writer::Unknown));
     }
 
     #[test]

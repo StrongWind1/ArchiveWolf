@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/StrongWind1/ArchiveWolf/actions/workflows/ci.yml"><img src="https://github.com/StrongWind1/ArchiveWolf/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="Cargo.toml"><img src="https://img.shields.io/badge/msrv-1.95-informational" alt="MSRV 1.95"></a>
+  <a href="Cargo.toml"><img src="https://img.shields.io/badge/msrv-1.100-informational" alt="MSRV 1.100"></a>
   <a href="#license"><img src="https://img.shields.io/badge/License-Apache--2.0_AND_UnRAR_AND_Zlib_AND_Info--ZIP-blue.svg" alt="License: Apache-2.0 AND UnRAR AND Zlib AND Info-ZIP"></a>
 </p>
 
@@ -61,7 +61,7 @@ cargo build --release
 ./target/release/archivewolf --version
 ```
 
-The build needs Rust 1.95.0, which `rust-toolchain.toml` pins and `rustup` installs by itself. No dependency compiles C.
+The build needs Rust 1.100.1, which `rust-toolchain.toml` pins and `rustup` installs by itself. No dependency compiles C.
 
 <details>
 <summary><strong>Planned release binaries and their verification</strong></summary>

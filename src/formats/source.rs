@@ -417,7 +417,7 @@ mod tests {
             assert_eq!(source.read_up_to(0, 10).unwrap(), data[..10]);
             assert_eq!(source.read_up_to(4990, 100).unwrap(), data[4990..]);
             assert_eq!(source.read_up_to(0, u64::MAX).unwrap(), data);
-            assert!(source.read_up_to(5000, 100).unwrap().is_empty());
+            assert!(source.read_up_to(5000, 100).unwrap().is_empty(), "{:?}", source.read_up_to(5000, 100).unwrap());
             assert_eq!(kind(source.read_up_to(5001, 100)), Some(ErrorKind::UnexpectedEof));
         }
     }
@@ -454,7 +454,7 @@ mod tests {
             let mut all_of_it = Vec::new();
             let _ = source.reader(0, source.len()).unwrap().read_to_end(&mut all_of_it).unwrap();
             assert_eq!(all_of_it, data);
-            assert!(source.reader(source.len(), 0).unwrap().fill_buf().unwrap().is_empty());
+            assert!(source.reader(source.len(), 0).unwrap().fill_buf().unwrap().is_empty(), "{:?}", source.reader(source.len(), 0).unwrap().fill_buf().unwrap());
         }
     }
 
@@ -495,7 +495,7 @@ mod tests {
         assert_eq!(kind(cursor.u8()), Some(ErrorKind::UnexpectedEof));
         assert_eq!(kind(cursor.u32_le()), Some(ErrorKind::UnexpectedEof));
         assert_eq!(kind(cursor.read_vec(1)), Some(ErrorKind::UnexpectedEof));
-        assert!(cursor.read_vec(0).unwrap().is_empty());
+        assert!(cursor.read_vec(0).unwrap().is_empty(), "{:?}", cursor.read_vec(0).unwrap());
         assert_eq!(cursor.position(), 23);
 
         // a field that is cut off is not read by halves

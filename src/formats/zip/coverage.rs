@@ -347,7 +347,7 @@ fn zip_winzip_with_a_version_or_a_strength_that_is_not_known() {
     let Analysed { analysis, lines } = built(&[Member { method: 99, extra: &extra, ..member("a.bin", 1, &data) }], Lines::Best);
     let protection = protection(&analysis, 0);
     assert_eq!((protection.scheme, protection.parameters.key_bits, protection.parameters.identifier, &protection.salt), (Scheme::ZipWinzip, None, Some(7), &Salt::Unknown));
-    assert!(lines.is_empty());
+    assert!(lines.is_empty(), "{lines:?}");
     assert_eq!(analysis.no_line, [Missing::for_entry(Scheme::ZipWinzip, 0, NoLine::UnknownScheme)]);
     assert_eq!(analysis.no_line[0].reason(), Reason::UnknownScheme);
 
@@ -438,7 +438,7 @@ fn zip_pkware_with_every_other_cipher_has_no_mode() {
 #[test]
 fn zip_pkware_to_certificates_only_has_no_password() {
     let Analysed { analysis, lines } = fixture("unknown-pw/edge_zip-forensic_securezip-strong-signed.zip", Lines::All);
-    assert!(lines.is_empty());
+    assert!(lines.is_empty(), "{lines:?}");
     assert_eq!(analysis.no_line, [Missing::for_entry(Scheme::ZipPkware, 0, NoLine::Certificate)]);
     assert_eq!(analysis.no_line[0].reason(), Reason::NoPassword);
     let protection = protection(&analysis, 0);
@@ -510,7 +510,7 @@ fn zip_pkware_with_wrapped_random_data_has_no_mode() {
     let header = DecryptionHeader { flags: 0x4001, ..DecryptionHeader::password(0x6610, 256) };
     let extra = pkware_extra(0x6610, 256, 0x4001);
     let Analysed { analysis, lines } = built(&[pkware_member("wrapped.bin", &extra, &pkware_data(&header))], Lines::Best);
-    assert!(lines.is_empty());
+    assert!(lines.is_empty(), "{lines:?}");
     assert_eq!(analysis.no_line, [Missing::for_entry(Scheme::ZipPkware, 0, NoLine::RandomDataWrapped)]);
     assert_eq!(analysis.no_line[0].reason(), Reason::NoMode);
 }
@@ -543,7 +543,7 @@ fn a_decryption_header_that_no_line_can_be_built_from() {
     let extra = pkware_extra(0x6610, 256, 1);
     let reason_of = |header: &DecryptionHeader| {
         let Analysed { analysis, lines } = built(&[pkware_member("a.bin", &extra, &pkware_data(header))], Lines::Best);
-        assert!(lines.is_empty());
+        assert!(lines.is_empty(), "{lines:?}");
         analysis.no_line[0].why.clone()
     };
     // a format APPNOTE does not define: no decryption header, and so damage
@@ -559,7 +559,7 @@ fn a_decryption_header_that_no_line_can_be_built_from() {
 
     // an entry too short for a decryption header: the central header still names its cipher
     let Analysed { analysis, lines } = built(&[pkware_member("short.bin", &extra, &[0x10, 0])], Lines::Best);
-    assert!(lines.is_empty());
+    assert!(lines.is_empty(), "{lines:?}");
     let protection = protection(&analysis, 0);
     assert_eq!((protection.parameters.cipher, protection.parameters.key_bits, &protection.salt), (Some(Cipher::Aes), Some(256), &Salt::Unknown));
     assert_eq!((analysis.no_line[0].reason(), analysis.entry_list[0].key_group), (Reason::Damaged, None));
@@ -587,7 +587,7 @@ fn an_encrypted_central_directory_hides_the_entries() {
     let members = [Member { version: 62, ..member("1", 0x2041, &data) }, Member { version: 62, ..member("2", 0x2041, &data) }];
     let Analysed { analysis, lines } = bytes(Zip::of(&members).directory_protection(8, 0x6610, 256, 1).build(), Lines::All);
 
-    assert!(lines.is_empty());
+    assert!(lines.is_empty(), "{lines:?}");
     assert_eq!((analysis.headers, analysis.entries, analysis.coverage, analysis.generation), (Headers::Encrypted, Entries::Hidden, Coverage::Unknown, Generation::Zip64));
     assert!(analysis.entry_list.is_empty() && analysis.is_encrypted());
     let row = &analysis.schemes[0];
@@ -810,7 +810,7 @@ fn the_next_entry_is_asked_when_the_best_gives_no_line() {
 
     // no entry gives a line: each says why
     let Analysed { analysis, lines } = built(&[Member { method: 1000, ..member("a", 1, &small) }, Member { method: 65535, ..member("b", 1, &large) }], Lines::Best);
-    assert!(lines.is_empty());
+    assert!(lines.is_empty(), "{lines:?}");
     assert_eq!(analysis.no_line.iter().map(Missing::reason).collect::<Vec<_>>(), [Reason::OverLimit; 2]);
 }
 
@@ -838,7 +838,7 @@ fn a_zip_crypto_line_stays_within_what_its_mode_loads() {
     let extra = aes_extra(2, 1, 1000);
     let aes = aes_data(1, 40);
     let Analysed { analysis, lines } = built(&[Member { method: 99, extra: &extra, ..member("a.bin", 1, &aes) }], Lines::Best);
-    assert!(lines.is_empty());
+    assert!(lines.is_empty(), "{lines:?}");
     assert_eq!(analysis.no_line, [Missing::for_entry(Scheme::ZipWinzip, 0, NoLine::MethodNumber { method: 1000 })]);
     let extra = aes_extra(2, 1, 0);
     let big = aes_data(1, (4 << 20) + 1);
@@ -850,7 +850,7 @@ fn a_zip_crypto_line_stays_within_what_its_mode_loads() {
 #[test]
 fn an_entry_too_short_for_its_scheme_has_nothing_to_test() {
     let Analysed { analysis, lines } = built(&[member("nothing.bin", 1, b""), Member { method: 8, size: Some(40), ..member("short.bin", 1, &[0x5A; 7]) }], Lines::All);
-    assert!(lines.is_empty());
+    assert!(lines.is_empty(), "{lines:?}");
     assert_eq!(states(&analysis), [State::Encrypted, State::Encrypted]);
     assert_eq!(analysis.no_line.iter().map(|missing| (missing.entry, missing.reason())).collect::<Vec<_>>(), [(Some(0), Reason::NoData), (Some(1), Reason::Damaged)]);
 
@@ -963,7 +963,7 @@ fn a_file_that_holds_less_than_its_directory_names_is_incomplete() {
     // an entry whose data lies past the end: its headers are there and its data is not
     let data = zip_crypto_data(40);
     let Analysed { analysis, lines } = built(&[Member { declared: Some(0x00FF_FFFF), ..member("cut.bin", 1, &data) }], Lines::Best);
-    assert!(lines.is_empty());
+    assert!(lines.is_empty(), "{lines:?}");
     assert_eq!((analysis.volume, states(&analysis)), (Some(Volume::Incomplete), vec![State::Undetermined]));
     assert_eq!(analysis.no_line, [Missing::for_entry(Scheme::ZipCrypto, 0, NoLine::Unreadable)]);
     assert_eq!((analysis.no_line[0].reason(), analysis.entry_list[0].line), (Reason::Damaged, Some(EntryLine(Err(Reason::Damaged)))));
@@ -1053,7 +1053,7 @@ fn the_volumes_of_a_split_archive_written_by_zip() {
     assert_eq!(analysis.no_line.iter().map(Missing::reason).collect::<Vec<_>>(), [Reason::Split, Reason::Split]);
 
     // asked for the best line, the entries of other volumes are not asked at all
-    assert!(volume("set.zip", Lines::Best).analysis.no_line.is_empty());
+    assert!(volume("set.zip", Lines::Best).analysis.no_line.is_empty(), "{:?}", volume("set.zip", Lines::Best).analysis.no_line);
     // a volume between the two is the middle of an entry and no archive
     assert!(analyse(&Source::open(&dir.path().join("set.z02"), 0).unwrap(), Lines::Best, Zip1Checks::default()).is_err());
 }

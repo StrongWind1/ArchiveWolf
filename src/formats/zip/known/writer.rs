@@ -254,7 +254,7 @@ mod tests {
         assert_eq!(names, ["info-zip", "7-zip", "sharp-zip-lib", "dot-net-zip", "yeka", "winrar", "unknown"]);
         for writer in Writer::ALL {
             assert_eq!(serde_json::to_value(writer).unwrap(), serde_json::json!(writer.as_str()));
-            assert!(!writer.label().is_empty());
+            assert!(!writer.label().is_empty(), "{:?}", writer.label());
         }
         assert_eq!((Writer::InfoZip.check_bytes(), Writer::SevenZip.check_bytes(), Writer::Unknown.check_bytes()), (Some(2), Some(1), None));
         assert_eq!(Writer::ALL.map(Writer::header_path_entries), [Some(4), None, Some(5), Some(5), None, Some(4), None]);

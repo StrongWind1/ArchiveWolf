@@ -720,7 +720,7 @@ impl<'a> Folder<'a> {
 #[derive(Debug)]
 pub(crate) struct Names<'a> {
     /// The names: UTF-16, each ended by a zero.
-    units: std::slice::ChunksExact<'a, u8>,
+    units: std::slice::Iter<'a, [u8; 2]>,
     /// A bit for every file, set for one without data.
     empty: &'a [u8],
     /// The number of the file the next name belongs to.
@@ -739,7 +739,7 @@ impl Iterator for Names<'_> {
             let has_data = self.empty.get(index / 8).is_none_or(|byte| byte & (0x80 >> (index % 8)) == 0);
             let mut name = Vec::new();
             for pair in self.units.by_ref() {
-                match u16::from_le_bytes([pair.first().copied()?, pair.get(1).copied()?]) {
+                match u16::from_le_bytes(*pair) {
                     0 => break,
                     unit if has_data => name.push(unit),
                     _ => {},
@@ -792,12 +792,12 @@ impl Archive {
         let empty = files.empty.clone().map_or(Some(&[][..]), |range| self.header.get(range))?;
 
         // every file has a name that ends, and the files with data are those of the folders
-        let ended = names.chunks_exact(2).filter(|pair| **pair == [0, 0]).count();
+        let ended = names.as_chunks::<2>().0.iter().filter(|pair| **pair == [0, 0]).count();
         let listed = usize::try_from(files.count).ok().filter(|&count| count <= ended)?;
         let marked = (0..listed).filter(|index| empty.get(index / 8).is_some_and(|byte| byte & (0x80 >> (index % 8)) != 0)).count();
         let with_data = u64::try_from(listed.checked_sub(marked)?).ok()?;
         let in_folders = self.streams.folders.iter().try_fold(0_u64, |sum, folder| sum.checked_add(folder.files))?;
-        (with_data == in_folders && with_data <= MAX_NAMES).then(|| Names { units: names.chunks_exact(2), empty, file: 0, count: files.count })
+        (with_data == in_folders && with_data <= MAX_NAMES).then(|| Names { units: names.as_chunks::<2>().0.iter(), empty, file: 0, count: files.count })
     }
 }
 

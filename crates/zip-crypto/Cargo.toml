@@ -2,7 +2,7 @@
 name = "archivewolf-zip-crypto"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.95"
+rust-version = "1.100"
 # The reduction and the reference kernel are a port of bkcrack-rs, and the way from keys back
 # to a password is a port of bkcrack, under LICENSE-BKCRACK.txt.
 license = "Apache-2.0 AND Zlib"

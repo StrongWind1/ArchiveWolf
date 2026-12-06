@@ -499,7 +499,7 @@ mod tests {
         data.extend_from_slice(RAR5_SIGNATURE);
         data.extend_from_slice(b"and nothing that is a header");
         let error = parse(&Source::from_bytes(data)).unwrap_err();
-        assert!(!error.to_string().is_empty());
+        assert!(!error.to_string().is_empty(), "{:?}", error.to_string());
         assert_eq!(parse(&Source::from_bytes(program(b"MZ", 4096))).unwrap_err().to_string(), "not a RAR archive");
 
         // an archive in a file that is no program is not looked for

@@ -579,7 +579,7 @@ mod tests {
         let known = [PathBuf::from("tests/fixtures/zip-crypto/bkcrack-src_secrets.zip")];
         let itself = claims(&pool, &Given { known: &known, ..Given::default() }).unwrap();
         // its own entries are encrypted: no bytes, and the user is told where it belongs
-        assert!(itself.claims.is_empty());
+        assert!(itself.claims.is_empty(), "{:?}", itself.claims);
         assert!(itself.notes.iter().any(|note| note.contains("2 of its entries match and are encrypted themselves")), "{:?}", itself.notes);
     }
 }

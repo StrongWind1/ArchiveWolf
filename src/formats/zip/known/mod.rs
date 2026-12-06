@@ -154,7 +154,7 @@ mod tests {
         // the type the user names counts over the name
         let forced = super::facts(&entry("data.bin", 0, 1, 5000, 5012), Writer::Unknown, types::by_type("png"));
         assert_eq!(forced.claims[0].what, "signature of a PNG image");
-        assert!(super::facts(&entry("data.bin", 0, 1, 5000, 5012), Writer::Unknown, None).claims.is_empty());
+        assert!(super::facts(&entry("data.bin", 0, 1, 5000, 5012), Writer::Unknown, None).claims.is_empty(), "{:?}", super::facts(&entry("data.bin", 0, 1, 5000, 5012), Writer::Unknown, None).claims);
     }
 
     #[test]

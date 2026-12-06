@@ -440,7 +440,7 @@ pub(crate) mod tests {
         let piece = u64::from(seed) / PIECE * PIECE;
         let mut found = Vec::new();
         Search::new(&first).scan(piece, piece + PIECE, &mut found);
-        assert!(found.is_empty());
+        assert!(found.is_empty(), "{found:?}");
         Search { spare: 3, ..Search::new(&first) }.scan(piece, piece + PIECE, &mut found);
         assert_eq!(found, [seed]);
     }

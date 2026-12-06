@@ -3,7 +3,6 @@
 //! terminal from inside an archive, and the command the tool prints.
 //!
 //! Every test drives the binary, so each one states behaviour a script or a user sees.
-#![expect(unused_crate_dependencies, reason = "integration test")]
 
 #[cfg(test)]
 mod tests {

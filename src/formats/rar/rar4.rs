@@ -312,7 +312,7 @@ fn service_comment(source: &Source, entry: &RarEntry, header: &[u8]) -> Option<V
     if attributes & SUBHEAD_CMT_UNICODE == 0 {
         return Some(text);
     }
-    let wide: Vec<u16> = text.chunks_exact(2).filter_map(|pair| pair.first_chunk::<2>()).map(|pair| u16::from_le_bytes(*pair)).collect();
+    let wide: Vec<u16> = text.as_chunks::<2>().0.iter().filter_map(|pair| pair.first_chunk::<2>()).map(|pair| u16::from_le_bytes(*pair)).collect();
     Some(String::from_utf16_lossy(&wide).into_bytes())
 }
 
@@ -675,7 +675,7 @@ mod tests {
     fn encrypted_headers_end_the_walk_at_the_main_header() {
         let hidden = fixture("rar-30/v420_hp_m3.rar");
         assert_eq!(hidden.headers, HeaderEncryption::Rar30 { salt_at: 20, volume: false });
-        assert!(hidden.entries.is_empty());
+        assert!(hidden.entries.is_empty(), "{:?}", hidden.entries);
         assert_eq!(hidden.volume, Some(Volume::Single));
 
         let volume = parsed(archive(&[main(MHD_PASSWORD | MHD_VOLUME), vec![0xEE; 64]]));

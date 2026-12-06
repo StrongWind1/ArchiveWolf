@@ -529,7 +529,7 @@ mod tests {
     #[test]
     fn an_archive_without_entries_is_an_archive() {
         let archive = parsed(Zip::of(&[]).build());
-        assert!(archive.entries.is_empty());
+        assert!(archive.entries.is_empty(), "{:?}", archive.entries);
         assert_eq!((archive.start, archive.volume), (0, Volume::Single));
 
         let mut behind = vec![0xEE; 64];

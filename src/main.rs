@@ -1,5 +1,4 @@
 //! ArchiveWolf CLI entry point.
-#![expect(unused_crate_dependencies, reason = "deps used by the library crate, not the binary")]
 
 use std::io::Write as _;
 use std::path::Path;

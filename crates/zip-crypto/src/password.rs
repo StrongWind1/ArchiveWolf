@@ -476,7 +476,7 @@ mod tests {
 
     #[test]
     fn no_password_longer_than_the_limit_is_returned() {
-        assert!(recovered(b"sixsix", 5).is_empty());
+        assert!(recovered(b"sixsix", 5).is_empty(), "{:?}", recovered(b"sixsix", 5));
         assert_eq!(recovered(b"sixsix", 6), [b"sixsix"]);
         assert_eq!(recovered(b"sixsix", 7), [b"sixsix"]);
         assert_eq!(recovered(b"sixsix", usize::MAX), [b"sixsix"]);

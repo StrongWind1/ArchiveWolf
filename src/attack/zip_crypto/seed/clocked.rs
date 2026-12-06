@@ -694,7 +694,7 @@ pub(crate) mod tests {
         let found = clocks(utils, &of_steps, UTILS_INTERRUPTS[0] - 50_000..UTILS_INTERRUPTS[0] + 100, 2, control(&stop, &done));
         assert!(found.contains(&UTILS_INTERRUPTS.to_vec()) && found.len() <= 8, "{found:?}");
         // and not with the handle of the desktop a user works at, which this session did not have
-        assert!(clocks(Writer::zip_utils(DESKTOP), &of_steps, UTILS_INTERRUPTS[0] - 50_000..UTILS_INTERRUPTS[0] + 100, 2, control(&stop, &done)).is_empty());
+        assert!(clocks(Writer::zip_utils(DESKTOP), &of_steps, UTILS_INTERRUPTS[0] - 50_000..UTILS_INTERRUPTS[0] + 100, 2, control(&stop, &done)).is_empty(), "{:?}", clocks(Writer::zip_utils(DESKTOP), &of_steps, UTILS_INTERRUPTS[0] - 50_000..UTILS_INTERRUPTS[0] + 100, 2, control(&stop, &done)));
         let all: Vec<([u8; 12], [u8; 12])> = UTILS_INTERRUPTS.iter().zip(&of_steps).map(|(&clock, &header)| (utils.header(clock, 0x1d00), header)).collect();
         let (first, others) = all.split_first().unwrap();
         let (_, thirds) = encrypted(first.0, b"ziputils-on-windows");
@@ -788,7 +788,7 @@ pub(crate) mod tests {
             let found = clocks(writer, &headers, GLIBC_TIMES[0]..GLIBC_TIMES[0] + 1, 1, control(&stop, &done));
             assert!(found.is_empty(), "{runtime:?}");
             // one group is no sequence
-            assert!(clocks(writer, &headers[..1], GLIBC_TIMES[0] - 800..GLIBC_TIMES[0] + 200, 4, control(&stop, &done)).is_empty());
+            assert!(clocks(writer, &headers[..1], GLIBC_TIMES[0] - 800..GLIBC_TIMES[0] + 200, 4, control(&stop, &done)).is_empty(), "{:?}", clocks(writer, &headers[..1], GLIBC_TIMES[0] - 800..GLIBC_TIMES[0] + 200, 4, control(&stop, &done)));
             // and the headers of one writer are not those of the other
             let other = Writer::zip_archive(if runtime == Runtime::Glibc { Runtime::Windows } else { Runtime::Glibc });
             assert!(!clocks(other, &headers, GLIBC_TIMES[0] - 800..GLIBC_TIMES[0] + 200, 4, control(&stop, &done)).contains(&GLIBC_TIMES.to_vec()), "{runtime:?}");
@@ -804,7 +804,7 @@ pub(crate) mod tests {
         let found = clocks(writer, &headers, 20_990_000..21_010_000, 4, control(&stop, &done));
         assert_eq!(found, [interrupts]);
         // with another handle of the desktop window the seeds are others
-        assert!(clocks(Writer::zip_utils(SERVICE_WINDOW), &headers, 20_990_000..21_010_000, 4, control(&stop, &done)).is_empty());
+        assert!(clocks(Writer::zip_utils(SERVICE_WINDOW), &headers, 20_990_000..21_010_000, 4, control(&stop, &done)).is_empty(), "{:?}", clocks(Writer::zip_utils(SERVICE_WINDOW), &headers, 20_990_000..21_010_000, 4, control(&stop, &done)));
     }
 
     #[test]

@@ -239,7 +239,7 @@ mod tests {
         let names: Vec<&str> = pool.targets.iter().map(|target| target.name.as_str()).collect();
         assert_eq!(names.len(), 5);
         assert!(names[0].ends_with("bkcrack-src_secrets.zip: advice.jpg") && names[1].ends_with(": spiral.svg"), "{names:?}");
-        assert!(pool.left_out.is_empty());
+        assert!(pool.left_out.is_empty(), "{:?}", pool.left_out);
 
         // the header and the stream are read where the local header puts them
         let spiral = &pool.targets[1];
@@ -268,9 +268,9 @@ mod tests {
         assert_eq!(pool.named("*.svg"), [1]);
         assert_eq!(pool.named("*"), [0, 1]);
         assert_eq!(pool.named("advice.*"), [0]);
-        assert!(pool.named("no-such-entry").is_empty());
+        assert!(pool.named("no-such-entry").is_empty(), "{:?}", pool.named("no-such-entry"));
         // no name is the one entry there is, and nothing when there are several
-        assert!(pool.named("").is_empty());
+        assert!(pool.named("").is_empty(), "{:?}", pool.named(""));
         assert_eq!(one("zip-crypto/jpg.zip").named(""), [0]);
     }
 

@@ -259,7 +259,7 @@ mod tests {
         let scan = scan_paths(&[dir.path().to_path_buf()]);
         assert_eq!(names(&scan), ["a.zip", "b.zip", "m.zip", "k.zip", "z.zip"]);
         assert!(scan.archives.is_sorted_by(|a, b| a.path < b.path));
-        assert!(scan.errors.is_empty());
+        assert!(scan.errors.is_empty(), "{:?}", scan.errors);
 
         // the same files through three overlapping arguments, given back to front
         let again = scan_paths(&[dir.path().join("z.zip"), sub, dir.path().to_path_buf()]);
@@ -308,7 +308,7 @@ mod tests {
         let scan = scan_paths(&[named.clone(), walked, tiny.clone()]);
         assert_eq!(names(&scan), ["a.zip"]);
         assert_eq!(scan.not_archives, [named, tiny]);
-        assert!(scan.errors.is_empty());
+        assert!(scan.errors.is_empty(), "{:?}", scan.errors);
     }
 
     #[test]
@@ -323,7 +323,7 @@ mod tests {
 
         let scan = scan_paths(&[dir.path().to_path_buf()]);
         assert_eq!(names(&scan), ["deep.zip"]);
-        assert!(scan.errors.is_empty());
+        assert!(scan.errors.is_empty(), "{:?}", scan.errors);
     }
 
     #[test]
@@ -337,7 +337,7 @@ mod tests {
         assert_eq!(scan.archives, [ScanResult { path: archive, kind: Format::Zip, sfx_offset: 0 }]);
         assert_eq!(scan.errors.len(), 1);
         assert_eq!(scan.errors[0].path, missing);
-        assert!(!scan.errors[0].message.is_empty());
+        assert!(!scan.errors[0].message.is_empty(), "{:?}", scan.errors[0].message);
     }
 
     #[cfg(unix)]

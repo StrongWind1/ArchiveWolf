@@ -210,7 +210,6 @@ pub(crate) fn lzma2<S: Sink>(packed: &[u8], props: &[u8], want: u64) -> Decoded<
 
 #[cfg(test)]
 mod tests {
-    use std::io::Write as _;
 
     use super::*;
     use crate::formats::limits::Budget;

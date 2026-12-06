@@ -163,7 +163,7 @@ mod tests {
         assert_eq!(crack::key_from_password(b"password"), KEY);
         let Search::Key { key, how } = search(&archive, QUIET).unwrap() else { panic!("no key") };
         assert_eq!(key, KEY);
-        assert!(!how.is_empty());
+        assert!(!how.is_empty(), "{how:?}");
 
         let dir = tempfile::tempdir().unwrap();
         let output = dir.path().join("copy.rar");

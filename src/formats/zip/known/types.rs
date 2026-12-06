@@ -359,7 +359,7 @@ mod tests {
         assert_eq!(parse_form("0: text*", 100_000).unwrap().unwrap().span(), Some((0, 256)));
         let wide = parse_form("0: FF FE utf16*3", 100).unwrap().unwrap();
         assert_eq!((wide.get(2), wide.get(3), wide.get(7), wide.get(8)), (Some(ByteSet::text()), Some(ByteSet::of(0)), Some(ByteSet::of(0)), None));
-        assert_eq!(parse_form("0: {size:be16} [30-39 41]*2", 0x1234).unwrap().unwrap().get(3), Some(ByteSet::from_values((b'0'..=b'9').chain([b'A']))));
+        assert_eq!(parse_form("0: {size:be16} [30-39 41]*2", 0x1234).unwrap().unwrap().get(3), Some(ByteSet::from_values((b'0'..=b'9').chain(*b"A"))));
     }
 
     #[test]

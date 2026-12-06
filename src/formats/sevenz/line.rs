@@ -823,7 +823,7 @@ mod tests {
     fn stored_line_has_no_chain() {
         let (lines, refused) = lines("7z_stored.7z", false);
         assert_eq!(lines, ["$7z$*19**cefd04dc*1c**1*08fc89645bd2a05ed8088f2ca4395060*20*1c**e7e23b23a8cce6a5aaa56347c8871ccd247cde2bf4a84b878e720cbd776e61a4$/7z$"]);
-        assert!(refused.is_empty());
+        assert!(refused.is_empty(), "{refused:?}");
     }
 
     #[test]
@@ -905,7 +905,7 @@ mod tests {
         let order: Vec<(usize, Proof, Option<u32>)> = all.lines.iter().map(|line| (line.folder, line.proof, line.weak_bits)).collect();
         assert_eq!(order, [(5, Proof::Crc, None), (4, Proof::Crc, None), (2, Proof::End, None), (1, Proof::Start, None), (0, Proof::Crc, Some(8)), (3, Proof::Crc, Some(24))]);
         assert_eq!(all.lines[3].why, Some(NoCrc::TooMuchToUnpack { size: 65 * MIB, limit: MAX_UNPACK }));
-        assert!(all.refused.is_empty());
+        assert!(all.refused.is_empty(), "{:?}", all.refused);
 
         // the best of them, and the weak one only when it is all there is
         let best = built(&source, false);
