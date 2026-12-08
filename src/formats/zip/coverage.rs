@@ -859,16 +859,13 @@ fn an_entry_too_short_for_its_scheme_has_nothing_to_test() {
     assert_eq!(analysis.no_line[0].reason(), Reason::Damaged);
 }
 
-/// The most entries an archive without ZIP64 records can name, all of them marked and all at
-/// the same place: each is looked at once, and the work is that of their number. A lookup
-/// that compares every entry with every other one would take billions of steps here.
-#[test]
-fn sixty_five_thousand_marked_entries_at_one_place_are_no_long_work() {
+/// An archive whose central directory names `count` entries, all marked and all at the one
+/// place where a single local entry stands.
+fn marked_at_one_place(count: u16) -> Vec<u8> {
     let data = zip_crypto_data(300);
     let single = Zip::of(&[member("same.bin", 1, &data)]).build();
     let directory = single.windows(4).position(|window| window == b"PK\x01\x02").unwrap();
     let header = &single[directory..single.len() - 22];
-    let count = u16::MAX;
 
     let mut archive = single[..directory].to_vec();
     archive.extend(header.iter().copied().cycle().take(header.len() * usize::from(count)));
@@ -877,14 +874,36 @@ fn sixty_five_thousand_marked_entries_at_one_place_are_no_long_work() {
     archive.extend_from_slice(&u32::try_from(header.len() * usize::from(count)).unwrap().to_le_bytes());
     archive.extend_from_slice(&u32::try_from(directory).unwrap().to_le_bytes());
     archive.extend_from_slice(&[0, 0]);
+    archive
+}
 
-    let started = std::time::Instant::now();
-    let Analysed { analysis, lines } = bytes(archive.clone(), Lines::Best);
+/// The most entries an archive without ZIP64 records can name, all of them marked and all at
+/// the same place: each is looked at once, and the work is that of their number. A lookup
+/// that compares every entry with every other one would take billions of steps here.
+///
+/// The work is held against that of an eighth of the entries on the same machine, so that the
+/// speed of the machine does not count: eight times the entries take about eight times as long
+/// when each is looked at once, and 64 times as long when each is compared with every other.
+#[test]
+fn sixty_five_thousand_marked_entries_at_one_place_are_no_long_work() {
+    // both forms of the analysis, of copies made before the clock starts
+    let analysed = |archive: &[u8]| {
+        let (best, all) = (archive.to_vec(), archive.to_vec());
+        let started = std::time::Instant::now();
+        let both = (bytes(best, Lines::Best), bytes(all, Lines::All));
+        (started.elapsed(), both)
+    };
+    let count = u16::MAX;
+    let (whole, (Analysed { analysis, lines }, every)) = analysed(&marked_at_one_place(count));
     assert_eq!((analysis.entry_list.len(), analysis.coverage, analysis.schemes[0].key_groups), (usize::from(count), Coverage::All, Some(1)));
     assert!(lines.len() == 1 && lines[0].text.starts_with("$zip$1$*8*"), "{}", lines[0].text);
     // asked for every entry: the same line 65,535 times is one line
-    assert_eq!(bytes(archive, Lines::All).lines.len(), 1);
-    assert!(started.elapsed() < std::time::Duration::from_secs(20), "{:?}", started.elapsed());
+    assert_eq!(every.lines.len(), 1);
+
+    let eighth = marked_at_one_place(count / 8);
+    // the fastest of three, so that a run slowed by other work does not make the eighth look cheap
+    let small = (0..3).map(|_| analysed(&eighth).0).min().unwrap();
+    assert!(whole < small * 32, "{whole:?} for {count} entries, {small:?} for {}", count / 8);
 }
 
 // ---------------------------------------------------------------------------
