@@ -26,7 +26,7 @@ pub(crate) struct RarLegacyHashInput {
 #[must_use]
 pub(crate) fn emit_rar_15(input: &RarLegacyHashInput) -> String {
     let mut out = String::with_capacity(256);
-    let _ = write!(out, "$rar$15$*{:08x}*{:x}*{:x}*{:x}*{}$/rar$", input.crc32, input.unpack_size, input.data_size, input.method, hex::encode(&input.data));
+    let _ = write!(out, "$rar$15$*{:08x}*{:x}*{:x}*{:x}*{}$/rar$", input.crc32, input.data_size, input.unpack_size, input.method, hex::encode(&input.data));
     out
 }
 
@@ -34,7 +34,7 @@ pub(crate) fn emit_rar_15(input: &RarLegacyHashInput) -> String {
 #[must_use]
 pub(crate) fn emit_rar_20(input: &RarLegacyHashInput) -> String {
     let mut out = String::with_capacity(256);
-    let _ = write!(out, "$rar$20$*{:08x}*{:x}*{:x}*{:x}*{}$/rar$", input.crc32, input.unpack_size, input.data_size, input.method, hex::encode(&input.data));
+    let _ = write!(out, "$rar$20$*{:08x}*{:x}*{:x}*{:x}*{}$/rar$", input.crc32, input.data_size, input.unpack_size, input.method, hex::encode(&input.data));
     out
 }
 
@@ -187,7 +187,7 @@ mod tests {
         let hash = emit_rar_15(&input);
         assert!(hash.starts_with("$rar$15$*aabbccdd*"));
         assert!(hash.ends_with("$/rar$"));
-        assert!(hash.contains("*64*40*33*")); // us=100(0x64), ds=64(0x40), method 0x33
+        assert!(hash.contains("*40*64*33*")); // ds=64(0x40), us=100(0x64), method 0x33
     }
 
     #[test]
@@ -196,6 +196,6 @@ mod tests {
         let hash = emit_rar_20(&input);
         assert!(hash.starts_with("$rar$20$*12345678*"));
         assert!(hash.ends_with("$/rar$"));
-        assert!(hash.contains("*100*20*30*")); // us=256(0x100), ds=32(0x20), stored
+        assert!(hash.contains("*20*100*30*")); // ds=32(0x20), us=256(0x100), stored
     }
 }

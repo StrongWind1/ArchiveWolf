@@ -227,16 +227,16 @@ fn ensure(holds: bool, what: &str) -> Result<(), String> {
     if holds { Ok(()) } else { Err(what.to_owned()) }
 }
 
-/// Whether the hashcat mode of a line loads it: the checks of `rarl_hash_decode` (modes 46500
-/// and 46600), `parse_new_rar30` (46700) and `parse_new_rar50` (46800) of the hashcat fork, and
-/// for RAR 5 the round count UnRAR accepts.
+/// Whether the hashcat mode of a line loads it: the checks of `rar1520_hash_decode` (modes 46500
+/// and 46600) and of `module_hash_decode` in modes 46700 and 46800 of the hashcat fork, and for
+/// RAR 5 the round count UnRAR accepts.
 fn loads(tag: Tag, line: &str) -> Result<(), String> {
     let body = line.strip_prefix(tag.as_str()).and_then(|rest| rest.strip_suffix("$/rar$")).and_then(|rest| rest.strip_prefix('*')).ok_or("no line of its tag")?;
     let fields: Vec<&str> = body.split('*').collect();
     match (tag, fields.as_slice()) {
-        (Tag::Rar15 | Tag::Rar20, [crc, unpacked, size, method, data]) => {
+        (Tag::Rar15 | Tag::Rar20, [crc, size, unpacked, method, data]) => {
             ensure(crc.len() == 8 && hex_bytes(crc).is_ok(), "the CRC-32 has eight digits")?;
-            let (unpacked, size, method) = (hex_number(unpacked, 8)?, hex_number(size, 8)?, hex_number(method, 8)?);
+            let (size, unpacked, method) = (hex_number(size, 8)?, hex_number(unpacked, 8)?, hex_number(method, 2)?);
             ensure((0x30..=0x35).contains(&method), "a method from 0x30 to 0x35")?;
             ensure(size != 0 && usize::try_from(size).is_ok_and(|size| size <= DATA_MAX && hex_bytes(data) == Ok(size)), "as much data as the size says, and no more than a line carries")?;
             ensure(tag == Tag::Rar15 || size % 16 == 0, "whole blocks")?;
@@ -332,7 +332,7 @@ fn the_check_of_a_line_refuses_what_a_mode_refuses() {
     let data = "5a".repeat(32);
     for line in [
         format!("$rar$15$*cafef00d*20*20*30*{data}$/rar$"),
-        format!("$rar$20$*cafef00d*14*20*30*{data}$/rar$"),
+        format!("$rar$20$*cafef00d*20*14*30*{data}$/rar$"),
         format!("$rar$30$*1*a5a5a5a5a5a5a5a5*cafef00d*20*14*30*{data}$/rar$"),
         format!("$rar$30$*0*a5a5a5a5a5a5a5a5*c43d7b00*20*20*0*{data}$/rar$"),
         format!("$rar$50$*0*{0}*15*{0}*aaaaaaaaaaaaaaaa*0*****$/rar$", "11".repeat(16)),
@@ -343,9 +343,9 @@ fn the_check_of_a_line_refuses_what_a_mode_refuses() {
         assert_eq!(loads(kind, &line), Ok(()), "{line}");
     }
     for line in [
-        format!("$rar$15$*cafef00d*21*20*30*{data}$/rar$"),
-        format!("$rar$15$*cafef00d*100000000*20*33*{data}$/rar$"),
-        format!("$rar$20$*cafef00d*14*1f*33*{}$/rar$", "5a".repeat(31)),
+        format!("$rar$15$*cafef00d*20*21*30*{data}$/rar$"),
+        format!("$rar$15$*cafef00d*20*100000000*33*{data}$/rar$"),
+        format!("$rar$20$*cafef00d*1f*14*33*{}$/rar$", "5a".repeat(31)),
         format!("$rar$30$*1*a5a5a5a5a5a5a5a5*cafef00d*20*0*30*{data}$/rar$"),
         format!("$rar$30$*1*a5a5a5a5a5a5a5a5*cafef00d*20*14*36*{data}$/rar$"),
         format!("$rar$30$*0*a5a5a5a5a5a5a5a5*c43d7b00*18*18*0*{}$/rar$", "5a".repeat(24)),

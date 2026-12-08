@@ -184,7 +184,7 @@ fn fix_rar_20_block_aligned() {
     for line in stdout.lines() {
         if line.starts_with("$rar$20$*") {
             let fields: Vec<&str> = line.trim_start_matches("$rar$20$*").trim_end_matches("$/rar$").split('*').collect();
-            let ds_hex = fields.get(2).unwrap_or(&"0");
+            let ds_hex = fields.get(1).unwrap_or(&"0");
             let ds = u64::from_str_radix(ds_hex, 16).unwrap_or(0);
             assert_eq!(ds % 16, 0, "RAR20 data_size ({ds}) must be a multiple of 16");
         }
@@ -560,7 +560,7 @@ fn hash_data_is_never_truncated_below_the_packed_size() {
         let all = hashes(fixture);
         let hash = all.first().unwrap_or_else(|| panic!("{fixture}: no line"));
         let fields: Vec<&str> = hash.trim_end_matches("$/rar$").split('*').collect();
-        let (size_field, data) = if hash.starts_with("$rar$30$") { (fields[4], fields[7]) } else { (fields[3], fields[5]) };
+        let (size_field, data) = if hash.starts_with("$rar$30$") { (fields[4], fields[7]) } else { (fields[2], fields[5]) };
         assert_eq!(usize::from_str_radix(size_field, 16).unwrap(), data.len() / 2, "{fixture}: size field and data length disagree");
     }
 }

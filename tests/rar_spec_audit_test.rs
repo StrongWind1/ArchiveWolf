@@ -51,16 +51,16 @@ fn method_rar_50_produces_rar_50_hash() {
 fn rar_15_format_fields() {
     let out = run_hashcat("tests/fixtures/rar-15/rar15-password-stored.rar");
     let hash = extract_hash(&out, "$rar$15$");
-    // Format: $rar$15$*crc(8hex)*us(hex)*ds(hex)*method(hex)*data(hex)$/rar$
+    // Format: $rar$15$*crc(8hex)*ds(hex)*us(hex)*method(hex)*data(hex)$/rar$
     assert!(hash.starts_with("$rar$15$*"), "wrong prefix");
     assert!(hash.ends_with("$/rar$"), "wrong suffix");
     let inner = &hash["$rar$15$*".len()..hash.len() - "$/rar$".len()];
     let fields: Vec<&str> = inner.split('*').collect();
-    assert_eq!(fields.len(), 5, "must have 5 fields: crc*us*ds*method*data");
+    assert_eq!(fields.len(), 5, "must have 5 fields: crc*ds*us*method*data");
     assert_eq!(fields[0].len(), 8, "crc must be 8 hex chars");
-    assert!(u64::from_str_radix(fields[1], 16).is_ok(), "us must be hex");
-    assert!(u64::from_str_radix(fields[2], 16).is_ok(), "ds must be hex");
-    let ds = u64::from_str_radix(fields[2], 16).unwrap();
+    assert!(u64::from_str_radix(fields[1], 16).is_ok(), "ds must be hex");
+    assert!(u64::from_str_radix(fields[2], 16).is_ok(), "us must be hex");
+    let ds = u64::from_str_radix(fields[1], 16).unwrap();
     assert!(ds <= 256 * 1024, "ds must be within the preferred size (MAX_LEGACY_DATA)");
     let ds_usize = usize::try_from(ds).unwrap_or(usize::MAX);
     assert_eq!(fields[3], "30", "a stored entry has method 0x30");
@@ -77,7 +77,7 @@ fn rar_20_format_block_aligned() {
     let hash = extract_hash(&out, "$rar$20$");
     let inner = &hash["$rar$20$*".len()..hash.len() - "$/rar$".len()];
     let fields: Vec<&str> = inner.split('*').collect();
-    let ds = u64::from_str_radix(fields[2], 16).unwrap();
+    let ds = u64::from_str_radix(fields[1], 16).unwrap();
     assert_eq!(ds % 16, 0, "RAR20 ds must be multiple of 16 (block-aligned)");
 }
 

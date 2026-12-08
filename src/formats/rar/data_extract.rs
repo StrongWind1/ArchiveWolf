@@ -111,8 +111,8 @@ mod tests {
     #[test]
     fn the_lines_of_the_early_ciphers_carry_the_entry_whole() {
         let (entry, source) = entry_and_source(0x33);
-        assert_eq!(data_line(&source, &entry, DataLine::Rar15, 500).unwrap(), format!("$rar$15$*deadbeef*1f4*30*33*{DATA}$/rar$"));
-        assert_eq!(data_line(&source, &entry, DataLine::Rar20, 500).unwrap(), format!("$rar$20$*deadbeef*1f4*30*33*{DATA}$/rar$"));
+        assert_eq!(data_line(&source, &entry, DataLine::Rar15, 500).unwrap(), format!("$rar$15$*deadbeef*30*1f4*33*{DATA}$/rar$"));
+        assert_eq!(data_line(&source, &entry, DataLine::Rar20, 500).unwrap(), format!("$rar$20$*deadbeef*30*1f4*33*{DATA}$/rar$"));
         assert_eq!(data_line(&source, &entry, DataLine::Rar30 { salt: [0xA5; 8] }, 500).unwrap(), format!("$rar$30$*1*a5a5a5a5a5a5a5a5*deadbeef*30*1f4*33*{DATA}$/rar$"));
     }
 
