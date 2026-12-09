@@ -408,32 +408,60 @@ fn a_search_that_cannot_finish_in_its_budget_is_not_started_exits_3_and_writes_n
     assert!(quiet.stderr.contains(": not searched: ") && quiet.stderr.trim_end().ends_with(MORE_TIME), "{}", quiet.stderr);
 }
 
+/// The time a budget as the command line takes it stands for: `1s`, `10s`, `2m`.
+fn time_of(budget: &str) -> std::time::Duration {
+    let (count, unit) = budget.split_at(budget.len() - 1);
+    let scale = match unit {
+        "s" => 1,
+        "m" => 60,
+        "h" => 3600,
+        _ => panic!("no budget: {budget}"),
+    };
+    std::time::Duration::from_secs(count.parse::<u64>().unwrap()) * scale
+}
+
 #[test]
 fn a_budget_that_runs_out_ends_the_search_exits_3_and_writes_nothing() {
     // One stored byte is tested for every key in no time, and one key in 256 passes it. The
-    // 32,768 that do are then tested on four megabytes, which takes far more than a second:
-    // the estimate is of the first pass and lets the search start, and the budget ends it.
+    // 32,768 that do are then tested on four megabytes, which takes far longer than the first
+    // pass: the estimate is of the first pass and lets the search start, and the budget ends it.
     let dir = tempfile::tempdir().unwrap();
     let archive = write(dir.path(), "narrow.rar", &[archive_head(false), stored_entry("BIG.BIN", &text(4 << 20)), stored_entry("A", b"a")].concat());
     let output = dir.path().join("copy.rar");
+    let search = |budget: &str| {
+        let started = std::time::Instant::now();
+        let run = attack_with(&[], &archive, &output, &["--budget", budget]);
+        (run, started.elapsed())
+    };
 
-    let started = std::time::Instant::now();
-    let run = attack_with(&[], &archive, &output, &["--budget", "1s"]);
-    let took = started.elapsed();
+    // The budget is a second. A machine that measures the first pass at more than that does not
+    // start the search and names a budget that is enough for the first pass, and the search runs
+    // again under that one, which the rest of the search does not fit in either.
+    let mut budget = "1s".to_owned();
+    let (mut run, mut took) = search(&budget);
+    let enough = notes(&run).iter().find(|note| note.contains(": not searched: ")).map(|line| named_budget(line).to_owned());
+    if let Some(enough) = enough {
+        budget = enough;
+        (run, took) = search(&budget);
+    }
     assert_eq!(run.code, Some(3), "{}{}", run.stdout, run.stderr);
-    assert!(took >= std::time::Duration::from_secs(1) && took < std::time::Duration::from_mins(1), "{took:?}");
+    let limit = time_of(&budget);
+    assert!(took >= limit && took < limit + std::time::Duration::from_mins(1), "{took:?} under a budget of {budget}");
     assert!(run.stdout.is_empty(), "{}", run.stdout);
     assert!(!output.exists());
     assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1, "only the archive is there");
 
     let said = notes(&run);
     assert_eq!(said[0], "testing 8388608 keys on A (stored, 1 byte), the cheapest of the 2 entries a key can be tested on by itself");
-    assert!(said[1].starts_with("this takes ") && said[1].ends_with("; the budget is 1 second"), "{}", run.stderr);
+    let words = said[1].strip_prefix("this takes ").and_then(|rest| rest.split_once("; the budget is ")).map_or_else(|| panic!("{}", run.stderr), |(_, words)| words);
+    if budget == "1s" {
+        assert_eq!(words, "1 second");
+    }
     // how far it got, and how to give it more time
     let line = said.last().and_then(|line| line.strip_prefix(&format!("{}: ", archive.display()))).unwrap_or_else(|| panic!("{}", run.stderr));
-    assert!(line.starts_with("the budget of 1 second ended the search"), "{line}");
+    assert!(line.starts_with(&format!("the budget of {words} ended the search")), "{line}");
     if said.contains(&"8388608 of 8388608 keys tested: 32768 pass the checksum of A") {
-        assert!(line.starts_with("the budget of 1 second ended the search: every key was tested on A, and the 32768 that passed were still being tested on the other entries (raise it with --budget "), "{line}");
+        assert!(line.starts_with(&format!("the budget of {words} ended the search: every key was tested on A, and the 32768 that passed were still being tested on the other entries (raise it with --budget ")), "{line}");
     } else {
         // a machine too busy to test one byte for every key in a second
         assert!(line.contains(" of 8388608 keys tested ("), "{line}");
